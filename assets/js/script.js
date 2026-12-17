@@ -1,0 +1,1444 @@
+/* ================= STATE ================= */
+var FEE = 5000;
+var KANTONG = [
+  { id: "kos",       name: "Kos",            pct: 30, color: "#0c5b40", soft: "#e2efe4", bal: 0, cap: 0, lockable: true,
+    icon: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22v-8h6v8"/>' },
+  { id: "makan",     name: "Makan",          pct: 40, color: "#c96a1e", soft: "#fbeedd", bal: 0, cap: 0, lockable: false,
+    icon: '<path d="M4 2v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V2"/><path d="M6 2v20"/><path d="M20 15V2a5 5 0 0 0-4 5v6a2 2 0 0 0 2 2h2Zm0 0v7"/>' },
+  { id: "transport", name: "Transport",      pct: 10, color: "#2b6cb0", soft: "#e3edf8", bal: 0, cap: 0, lockable: false,
+    icon: '<path d="M5 17H3V6a1 1 0 0 1 1-1h10v12"/><path d="M14 8h4l3 4v5h-2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M9.5 17.5h5"/>' },
+  { id: "tugas",     name: "Tugas & Print",  pct: 8,  color: "#7c4dbd", soft: "#efe7fa", bal: 0,  cap: 0, lockable: false,
+    icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>' },
+  { id: "jajan",     name: "Jajan",          pct: 12, color: "#c2457e", soft: "#fae6ef", bal: 0,  cap: 0, lockable: false,
+    icon: '<path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.2-2.6 5.6L12 20l-4.4-5.4C6.2 13.2 5 11.4 5 9a7 7 0 0 1 7-7Z"/><circle cx="12" cy="9" r="2.6"/>' }
+];
+var state = {
+  day: 1,
+  cycle: 31,
+  kosLocked: true,
+  qrisPick: "makan",
+  qrisMerchant: "",
+  topupPick: "makan",
+  topupMethod: "va",
+  topupProvider: "BCA",
+  moveFrom: "jajan",
+  moveTo: "makan",
+  goalPick: "jajan",
+  goals: [],
+  activeGoalId: null,
+  detailId: "makan",
+  txFilter: "all",
+  remittancePending: true,
+  txs: [],
+  splits: []
+};
+
+/* ================= HELPERS ================= */
+function $(id){ return document.getElementById(id); }
+function escHtml(s){
+  return String(s).replace(/[&<>"']/g, function(ch){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+  });
+}
+function rp(n){ return "Rp" + Math.round(n).toLocaleString("id-ID"); }
+function kantongById(id){ for (var i=0;i<KANTONG.length;i++) if (KANTONG[i].id===id) return KANTONG[i]; return null; }
+function totalBalance(){
+  var t = 0;
+  KANTONG.forEach(function(k){ t += k.bal; });
+  return t;
+}
+function spendable(){
+  var t = 0;
+  KANTONG.forEach(function(k){ if (k.id !== "kos") t += k.bal; });
+  return t;
+}
+function remainingDays(){ return state.cycle - state.day + 1; }
+function safePerDay(){ var r = remainingDays(); return r > 0 ? Math.floor(spendable() / r) : spendable(); }
+function splitAmounts(net){
+  var amounts = KANTONG.map(function(k){ return Math.round(net * k.pct / 100); });
+  var sum = amounts.reduce(function(a, b){ return a + b; }, 0);
+  var big = 0;
+  KANTONG.forEach(function(k, i){ if (k.pct > KANTONG[big].pct) big = i; });
+  amounts[big] += net - sum;
+  return amounts;
+}
+function splitTotalPct(){ return KANTONG.reduce(function(a, k){ return a + k.pct; }, 0); }
+
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+}
+function countUp(el, from, to, dur, formatter){
+  var start = null;
+  function step(ts){
+    if (!start) start = ts;
+    var p = Math.min((ts - start) / dur, 1);
+    var eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = formatter(from + (to - from) * eased);
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function iconSvg(k, size){
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + k.color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + k.icon + "</svg>";
+}
+function kantongPct(k){ return k.cap > 0 ? Math.max(0, Math.min(100, k.bal / k.cap * 100)) : 0; }
+function ringHtml(k, size, cls){
+  var stroke = size >= 80 ? 8 : 6;
+  var r = (size - stroke) / 2;
+  var c = 2 * Math.PI * r;
+  var pct = kantongPct(k);
+  var off = c * (1 - pct / 100);
+  var ctr = size / 2;
+  return '<span class="ring ' + cls + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="Terisi ' + Math.round(pct) + '%">' +
+    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + " " + size + '">' +
+    '<circle cx="' + ctr + '" cy="' + ctr + '" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="' + stroke + '"/>' +
+    '<circle cx="' + ctr + '" cy="' + ctr + '" r="' + r + '" fill="none" stroke="' + k.color + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + ctr + " " + ctr + ')"/>' +
+    '</svg><span class="ring-pct">' + Math.round(pct) + "%</span></span>";
+}
+
+/* ================= NAVIGATION ================= */
+var currentScreen = "splash";
+var TAB_FOR = { home: "home", kantong: "kantong", detail: "kantong", exchange: "exchange", patungan: "patungan", profil: "profil", riwayat: "home", notif: "home" };
+function goTo(name, back){
+  /* Sudah di tab ini (mis. tombol Tukar dipencet saat sheet Tukar sudah
+     terbuka): jangan jalankan transisi apa pun — nol flick. */
+  if (name === currentScreen) return;
+  var old = $("scr-" + currentScreen);
+  old.classList.remove("active"); old.classList.remove("back-anim"); old.classList.remove("sheet-enter");
+  var el = $("scr-" + name);
+  if (name === "exchange"){
+    el.classList.remove("back-anim");
+    el.classList.remove("sheet-enter"); void el.offsetWidth;
+    el.classList.add("sheet-enter");
+    setTimeout(function(){ el.classList.remove("sheet-enter"); }, 620);
+  } else if (back) el.classList.add("back-anim");
+  el.classList.add("active");
+  el.scrollTop = 0;
+  currentScreen = name;
+  var tabName = TAB_FOR[name] || name;
+  document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("sel", t.getAttribute("data-nav") === tabName); });
+  if (name === "detail") renderDetail();
+  if (name === "riwayat") renderTxFull();
+}
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click", function(){ goTo(t.getAttribute("data-nav")); });
+});
+function bindGoto(){
+  document.querySelectorAll("[data-goto]").forEach(function(a){
+    if (a.getAttribute("data-bound")) return;
+    a.setAttribute("data-bound", "1");
+    a.addEventListener("click", function(e){
+      e.preventDefault();
+      var target = a.getAttribute("data-goto");
+      goTo(target, target === "home" || target === "kantong");
+    });
+  });
+}
+
+/* ================= SHEET SYSTEM ================= */
+function openSheet(view){
+  document.querySelectorAll(".sheet-view").forEach(function(v){ v.classList.remove("show"); });
+  var el = $("view-" + view);
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+  $("sheetVeil").classList.add("open");
+  $("sheet").classList.add("open");
+}
+function closeSheet(){
+  $("sheetVeil").classList.remove("open");
+  $("sheet").classList.remove("open");
+}
+function openSuccess(title, text, breakdownHtml){
+  $("successTitle").textContent = title;
+  $("successText").textContent = text;
+  var bd = $("successBreakdown");
+  if (breakdownHtml){ bd.innerHTML = breakdownHtml; bd.style.display = "block"; }
+  else bd.style.display = "none";
+  openSheet("success");
+}
+$("sheetVeil").addEventListener("click", closeSheet);
+document.querySelectorAll("[data-close-sheet]").forEach(function(b){
+  b.addEventListener("click", closeSheet);
+});
+$("successClose").addEventListener("click", function(){
+  closeSheet();
+  if (currentScreen !== "home") goTo("home", true);
+});
+function splitBreakdown(net){
+  var amounts = splitAmounts(net);
+  var html = "";
+  KANTONG.forEach(function(k, i){
+    html += '<div class="calc-row"><span>' + k.name + " · " + k.pct + '%</span><b>' + rp(amounts[i]) + "</b></div>";
+  });
+  return html;
+}
+
+/* ================= AUTH: SPLASH & LOGIN ================= */
+var splashTimer = setTimeout(function(){
+  if (currentScreen === "splash") goTo("login");
+}, 1750);
+$("scr-splash").addEventListener("click", function(){
+  clearTimeout(splashTimer);
+  if (currentScreen === "splash") goTo("login");
+});
+$("passEye").addEventListener("click", function(){
+  var inp = $("loginPass");
+  inp.type = inp.type === "password" ? "text" : "password";
+});
+$("loginBtn").addEventListener("click", function(){
+  if (!$("loginId").value.trim() || !$("loginPass").value){ toast("Isi email dan kata sandinya dulu."); return; }
+  var btn = this;
+  btn.disabled = true; btn.textContent = "Memeriksa akun…";
+  setTimeout(function(){
+    btn.disabled = false; btn.textContent = "Masuk";
+    goTo("pin");
+  }, 650);
+});
+$("forgotBtn").addEventListener("click", function(){ toast("Tautan atur ulang kata sandi dikirim ke mas.sau@mail.com."); });
+$("registerBtn").addEventListener("click", function(){ toast("Daftar memakai verifikasi paspor & KITAS."); });
+$("bioLoginBtn").addEventListener("click", function(){
+  openBio("login");
+});
+$("pinForgot").addEventListener("click", function(){ toast("Atur ulang PIN lewat pusat bantuan."); });
+
+/* ================= PIN ================= */
+var pinBuffer = "";
+function renderPin(){
+  var dots = $("pinDots").children;
+  for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("fill", i < pinBuffer.length);
+}
+function enterApp(){
+  $("phone").classList.add("logged-in");
+  goTo("home");
+  toast("Selamat datang, Mas Sau.");
+}
+
+/* ================= BIOMETRIK: TAHAN JEMPOL ================= */
+var BIO_HOLD_MS = 100;
+var BIO_CIRC = 2 * Math.PI * 72;
+var bioSource = "login";
+var bioRaf = null, bioStart = 0, bioState = "idle", bioTimer = null;
+var bioRing = $("bioRing");
+bioRing.style.strokeDasharray = BIO_CIRC;
+bioRing.style.strokeDashoffset = BIO_CIRC;
+function bioSetProgress(p){
+  bioRing.style.strokeDashoffset = BIO_CIRC * (1 - p);
+  $("bioPct").textContent = p > 0 && p < 1 ? Math.round(p * 100) + "%" : "";
+}
+function bioSetStatus(text, cls){
+  var st = $("bioStatus");
+  st.textContent = text;
+  st.className = "bio-status" + (cls ? " " + cls : "");
+}
+function bioReset(){
+  if (bioRaf) cancelAnimationFrame(bioRaf);
+  bioRaf = null;
+  if (bioTimer){ clearTimeout(bioTimer); bioTimer = null; }
+  bioState = "idle";
+  var m = $("bioModal");
+  m.classList.remove("holding", "failed", "success");
+  bioSetProgress(0);
+  bioSetStatus("Tekan dan tahan jempolmu di sensor sampai lingkaran penuh.", "");
+}
+function openBio(source){
+  bioSource = source || "login";
+  bioReset();
+  $("bioUsePin").textContent = bioSource === "pin" ? "Kembali ke PIN" : "Pakai PIN saja";
+  $("bioVeil").classList.add("open");
+  $("bioModal").classList.add("open");
+}
+function closeBio(){
+  bioReset();
+  $("bioVeil").classList.remove("open");
+  $("bioModal").classList.remove("open");
+}
+function bioTick(now){
+  if (bioState !== "holding") return;
+  var p = Math.min(1, (now - bioStart) / BIO_HOLD_MS);
+  bioSetProgress(p);
+  if (p >= 1){ bioSuccess(); return; }
+  bioRaf = requestAnimationFrame(bioTick);
+}
+function bioPressStart(e){
+  if (e) e.preventDefault();
+  if (bioState === "holding" || bioState === "success") return;
+  bioState = "holding";
+  var m = $("bioModal");
+  m.classList.remove("failed");
+  m.classList.add("holding");
+  bioSetStatus("Tahan terus… jangan dilepas dulu.", "");
+  bioStart = performance.now();
+  bioRaf = requestAnimationFrame(bioTick);
+}
+function bioPressEnd(){
+  if (bioState !== "holding") return;
+  if (bioRaf) cancelAnimationFrame(bioRaf);
+  bioRaf = null;
+  bioState = "failed";
+  var m = $("bioModal");
+  m.classList.remove("holding");
+  m.classList.add("failed");
+  bioSetProgress(0);
+  bioSetStatus("Jempol dilepas sebelum selesai. Tekan dan tahan lagi sampai lingkaran penuh.", "err");
+}
+function bioSuccess(){
+  bioState = "success";
+  var m = $("bioModal");
+  m.classList.remove("holding", "failed");
+  m.classList.add("success");
+  bioSetProgress(1);
+  $("bioPct").textContent = "100%";
+  bioSetStatus("Sidik jari cocok. Selamat datang, Mas Sau.", "ok");
+  bioTimer = setTimeout(function(){
+    closeBio();
+    enterApp();
+  }, 700);
+}
+var bioPad = $("bioPad");
+bioPad.addEventListener("pointerdown", bioPressStart);
+bioPad.addEventListener("pointerup", bioPressEnd);
+bioPad.addEventListener("pointerleave", bioPressEnd);
+bioPad.addEventListener("pointercancel", bioPressEnd);
+bioPad.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+bioPad.addEventListener("keydown", function(e){
+  if ((e.key === " " || e.key === "Enter") && !e.repeat) bioPressStart(e);
+});
+bioPad.addEventListener("keyup", function(e){
+  if (e.key === " " || e.key === "Enter") bioPressEnd();
+});
+bioPad.addEventListener("click", function(e){ e.preventDefault(); });
+$("bioCancel").addEventListener("click", closeBio);
+$("bioVeil").addEventListener("click", closeBio);
+$("bioUsePin").addEventListener("click", function(){
+  var src = bioSource;
+  closeBio();
+  if (src === "login") goTo("pin");
+});
+$("keypad").addEventListener("click", function(e){
+  var btn = e.target.closest("[data-key]");
+  if (!btn) return;
+  var key = btn.getAttribute("data-key");
+  if (key === "del"){ pinBuffer = pinBuffer.slice(0, -1); renderPin(); return; }
+  if (key === "bio"){
+    openBio("pin");
+    return;
+  }
+  if (pinBuffer.length >= 6) return;
+  pinBuffer += key;
+  renderPin();
+  if (pinBuffer.length === 6){
+    $("pinDots").classList.add("ok");
+    setTimeout(function(){
+      $("pinDots").classList.remove("ok");
+      pinBuffer = ""; renderPin();
+      enterApp();
+    }, 450);
+  }
+});
+$("logoutBtn").addEventListener("click", function(){
+  $("phone").classList.remove("logged-in");
+  closeSheet();
+  goTo("login", true);
+  toast("Sampai jumpa, Mas Sau.");
+});
+
+/* ================= RENDER: BERANDA ================= */
+function renderKantongGrid(){
+  var g = $("kantongGrid"); g.innerHTML = "";
+  KANTONG.forEach(function(k, idx){
+    var pct = k.cap > 0 ? Math.max(0, Math.min(100, k.bal / k.cap * 100)) : 0;
+    var btn = document.createElement("button");
+    btn.className = "kantong" + (idx === KANTONG.length - 1 ? " wide" : "");
+    var inner =
+      '<span class="k-top"><span class="k-ic" style="background:' + k.soft + '">' + iconSvg(k, 18) + "</span>" +
+      (k.id === "kos" && state.kosLocked
+        ? '<span class="lock-tag"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>TERKUNCI</span>'
+        : "") +
+      "</span>" +
+      '<span style="flex:1;min-width:0"><span class="k-name">' + k.name + '</span>' +
+      '<span class="k-bal" data-bal="' + k.id + '">' + rp(k.bal) + "</span>" +
+      '<span class="k-bar"><i style="width:' + pct + "%;background:" + k.color + '"></i></span></span>';
+    btn.innerHTML = inner;
+    btn.addEventListener("click", function(){ openDetail(k.id); });
+    g.appendChild(btn);
+  });
+}
+function foreignBalances(){
+  return Object.keys(fxWallets).filter(function(c){ return fxWallets[c] > 0; })
+    .sort(function(a, b){ return fxWallets[b] * ALL[b].rateIDR - fxWallets[a] * ALL[a].rateIDR; });
+}
+function renderHero(animate){
+  var spd = safePerDay(), el = $("safePerDay");
+  if (animate){
+    var cur = parseInt(el.getAttribute("data-val") || "0", 10);
+    countUp(el, cur, spd, 700, function(v){ return rp(v); });
+  } else {
+    el.textContent = rp(spd);
+  }
+  el.setAttribute("data-val", spd);
+  renderHomeWallets();
+  var idr = totalBalance();
+  var fx = foreignBalances();
+  var bottomEl = $("heroBottom"), divEl = $("heroDivider");
+  function showBottom(code, shownCount){
+    divEl.style.display = "";
+    bottomEl.style.display = "";
+    $("heroBottomLabel").textContent = "Sisa " + ALL[code].name + " · " + code;
+    $("heroBottomAmt").textContent = destFmt(code, fxWallets[code]);
+    var rateHtml = "1 " + code + " = " + rp(ALL[code].rateIDR);
+    var extras = fx.slice(shownCount);
+    if (extras.length){
+      rateHtml += "<br />" + extras.map(function(c){ return c + " " + destFmt(c, fxWallets[c]); }).join("<br />");
+    }
+    $("heroBottomRate").innerHTML = rateHtml;
+  }
+  function hideBottom(){
+    divEl.style.display = "none";
+    bottomEl.style.display = "none";
+  }
+  if (idr > 0){
+    $("heroKlabel").textContent = "Uang saat ini · Rupiah";
+    $("currentMoney").textContent = rp(idr);
+    $("heroSub").textContent = "Sudah ditukar · ada di kantong";
+    if (fx.length) showBottom(fx[0], 1); else hideBottom();
+    $("heroCta").textContent = fx.length ? "Tukar " + fx[0] + " lagi" : "Tukar Mata Uang";
+  } else if (fx.length){
+    var top = fx[0];
+    $("heroKlabel").textContent = top === "THB" ? "Kiriman 1 Des · masih dalam Baht Thailand" : "Saldo " + ALL[top].name + " · " + top;
+    $("currentMoney").textContent = destFmt(top, fxWallets[top]);
+    $("heroSub").textContent = top === "THB" ? "Dari Ayah · Bangkok" : "Hasil tukar · belum dipakai";
+    if (fx.length > 1) showBottom(fx[1], 2); else hideBottom();
+    $("heroCta").textContent = "Tukar " + top;
+  } else {
+    $("heroKlabel").textContent = "Uang saat ini";
+    $("currentMoney").textContent = rp(0);
+    $("heroSub").textContent = "Belum ada saldo";
+    hideBottom();
+    $("heroCta").textContent = "Tukar Mata Uang";
+  }
+  $("safeCard").style.display = idr > 0 ? "" : "none";
+  var sdEl = $("safeDaysLabel"); if (sdEl) sdEl.textContent = remainingDays() + " hari";
+  $("chipDay").textContent = "Hari ke-" + state.day + " dari " + state.cycle;
+  $("monthBarFill").style.width = Math.round(state.day / state.cycle * 100) + "%";
+  var hemat = idr > 0 && spd < 50000;
+  $("hematBanner").classList.toggle("show", hemat);
+  if (hemat){
+    $("hematText").textContent = "Sisa aman tinggal " + rp(spd) + "/hari · " + remainingDays() + " hari lagi.";
+  }
+}
+function txRowHtml(tx){
+  if (tx.fxNote){
+    return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>' +
+      '<span class="t-tx"><b>' + tx.name + "</b><span>" + tx.kantong + " · " + tx.when + "</span></span>" +
+      '<span class="t-amt">Tukar</span>';
+  }
+  return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (tx.amt > 0
+      ? '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>'
+      : '<path d="M3 6h18l-2 12a2 2 0 0 1-2 1.7H7.3A2 2 0 0 1 5.3 18L3 6Z"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>') +
+    "</svg></span>" +
+    '<span class="t-tx"><b>' + tx.name + "</b><span>" + tx.kantong + " · " + tx.when + "</span></span>" +
+    '<span class="t-amt' + (tx.amt > 0 ? " plus" : "") + '">' + (tx.amt > 0 ? "+" : "−") + rp(Math.abs(tx.amt)) + "</span>";
+}
+function renderTxs(){
+  var list = $("txList"); list.innerHTML = "";
+  if (!state.txs.length){ list.innerHTML = '<p class="empty-note">Belum ada aktivitas bulan ini.</p>'; return; }
+  state.txs.slice(0, 5).forEach(function(tx){
+    var row = document.createElement("div");
+    row.className = "tx"; row.innerHTML = txRowHtml(tx);
+    list.appendChild(row);
+  });
+}
+function renderTxFull(){
+  var list = $("txFullList"); list.innerHTML = "";
+  var shown = 0;
+  state.txs.forEach(function(tx){
+    if (state.txFilter === "in" && tx.amt <= 0) return;
+    if (state.txFilter === "out" && tx.amt >= 0) return;
+    shown++;
+    var row = document.createElement("div");
+    row.className = "tx"; row.innerHTML = txRowHtml(tx);
+    list.appendChild(row);
+  });
+  if (!shown) list.innerHTML = '<p class="empty-note">Tidak ada transaksi pada filter ini.</p>';
+}
+$("txFilters").addEventListener("click", function(e){
+  var b = e.target.closest("[data-filter]");
+  if (!b) return;
+  state.txFilter = b.getAttribute("data-filter");
+  this.querySelectorAll(".cur-pill").forEach(function(p){ p.classList.toggle("sel", p === b); });
+  renderTxFull();
+});
+$("heroCta").addEventListener("click", function(){ goTo("exchange"); });
+$("copyAcctBtn").addEventListener("click", function(){
+  var raw = "000011110116";
+  var btn = this;
+  function done(){
+    btn.classList.add("copied");
+    toast("ID akun disalin: 0000 1111 0116");
+    setTimeout(function(){
+      btn.classList.remove("copied");
+    }, 1800);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(raw).then(done).catch(function(){ fallbackCopy(); });
+  } else fallbackCopy();
+  function fallbackCopy(){
+    var ta = document.createElement("textarea");
+    ta.value = raw;
+    ta.style.position = "absolute"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+});
+$("bellBtn").addEventListener("click", function(){
+  $("bellDot").style.display = "none";
+  goTo("notif");
+});
+var exCloseBtn = $("exCloseBtn");
+if (exCloseBtn) exCloseBtn.addEventListener("click", function(){ goTo("home", true); });
+
+/* ================= RENDER: KANTONG & DETAIL ================= */
+function goalById(id){ for (var i=0;i<state.goals.length;i++) if (state.goals[i].id===id) return state.goals[i]; return null; }
+function openGoalForm(){
+  $("goalFormCard").classList.add("open");
+  $("goalFormCard").setAttribute("aria-hidden", "false");
+  $("goalNewBtn").style.display = "none";
+  setTimeout(function(){ $("goalNameInput").focus(); }, 60);
+  $("scr-kantong").scrollTo({ top: 9999, behavior: "smooth" });
+}
+function closeGoalForm(){
+  $("goalFormCard").classList.remove("open");
+  $("goalFormCard").setAttribute("aria-hidden", "true");
+  $("goalNewBtn").style.display = "";
+}
+function goalCardHtml(g, forHome){
+  var pctv = g.target > 0 ? Math.min(100, Math.round(g.saved / g.target * 100)) : 0;
+  var left = g.target - g.saved;
+  return '<span class="g-top"><span class="g-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>' +
+    '<span class="g-tx"><b>' + escHtml(g.name) + '</b><span>' + escHtml(g.note || "Target tabungan") + '</span></span>' +
+    '<span class="g-amt"><span>' + rp(g.saved) + '</span><span>dari ' + rp(g.target) + '</span></span></span>' +
+    '<span class="goal-bar"><i style="width:' + pctv + '%"></i></span>' +
+    '<span style="display:block;font-size:12.5px;color:var(--ink-2);margin-top:10px">' + (left > 0 ? "Kurang " + rp(left) + " · " + pctv + "%" : "Target tercapai · " + pctv + "%") + '</span>';
+}
+function renderGoals(){
+  var wrap = $("goalList");
+  if (wrap){
+    wrap.innerHTML = "";
+    if (!state.goals.length){
+      var empty = document.createElement("div");
+      empty.className = "goal-empty";
+      empty.innerHTML = "<b>Belum ada target tabungan</b>Target yang kamu buat akan tampil di sini.";
+      wrap.appendChild(empty);
+    } else {
+      state.goals.forEach(function(g){
+        var card = document.createElement("div");
+        card.className = "goal-card goal-card-item";
+        card.style.marginTop = "0"; card.style.marginBottom = "12px";
+        card.innerHTML = goalCardHtml(g, false) + '<button class="goal-add-btn" type="button">Tambah Dana</button>';
+        card.querySelector(".goal-add-btn").addEventListener("click", function(){ openGoalSheet(g.id); });
+        wrap.appendChild(card);
+      });
+    }
+  }
+  var homeWrap = $("homeGoalWrap");
+  if (homeWrap){
+    homeWrap.innerHTML = "";
+    if (!state.goals.length){
+      var hempty = document.createElement("button");
+      hempty.className = "goal-card";
+      hempty.type = "button";
+      hempty.innerHTML = '<span class="g-top"><span class="g-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span><span class="g-tx"><b>Target Tabungan</b><span>Belum ada target</span></span><span class="g-amt"><span>Rp0</span></span></span>';
+      hempty.addEventListener("click", function(){ goTo("kantong"); setTimeout(openGoalForm, 380); });
+      homeWrap.appendChild(hempty);
+    } else {
+      var first = state.goals[0];
+      var hcard = document.createElement("button");
+      hcard.className = "goal-card"; hcard.type = "button";
+      hcard.innerHTML = goalCardHtml(first, true);
+      hcard.addEventListener("click", function(){ goTo("kantong"); });
+      homeWrap.appendChild(hcard);
+    }
+  }
+  var active = goalById(state.activeGoalId) || state.goals[0];
+  if (active){
+    var info = $("goalSheetInfo"); if (info) info.textContent = "Terkumpul " + rp(active.saved) + " dari " + rp(active.target);
+    var title = $("goalSheetTitle"); if (title) title.textContent = "Nabung · " + active.name;
+  }
+}
+function renderGoal(){ renderGoals(); }
+function lockRowHtml(k){
+  return '<div class="kantong-full"><div class="lock-row" style="margin-top:0;padding-top:0;border-top:none">' +
+    '<div class="lr-tx"><b>Kunci kantong ini</b>' +
+    "<span>Tidak bisa dipakai bayar.</span></div>" +
+    '<label class="switch"><input type="checkbox" data-lock="' + k.id + '"' + (state.kosLocked ? " checked" : "") + ' /><span class="track"></span></label></div></div>';
+}
+function bindLock(scope){
+  scope.querySelectorAll("[data-lock]").forEach(function(inp){
+    inp.addEventListener("change", function(){
+      state.kosLocked = this.checked;
+      refreshMoney(false);
+      if (currentScreen === "detail") renderDetail();
+      toast(this.checked ? "Kantong Kos dikunci." : "Kantong Kos dibuka.");
+    });
+  });
+}
+function renderKantongFull(){
+  var wrap = $("kantongFullList"); wrap.innerHTML = "";
+  KANTONG.forEach(function(k){
+    var card = document.createElement("div");
+    card.className = "kantong-full";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-label", "Buka detail kantong " + k.name);
+    card.innerHTML =
+      '<div class="kf-head"><span class="k-ic" style="background:' + k.soft + '">' + iconSvg(k, 20) + "</span>" +
+      '<div style="flex:1;min-width:0"><div class="kf-name">' + k.name +
+      (k.id === "kos" && state.kosLocked
+        ? ' <span class="lock-tag"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>TERKUNCI</span>'
+        : "") +
+      '</div><div class="kf-bal-text" data-bal="' + k.id + '">' + rp(k.bal) + "</div></div>" +
+      ringHtml(k, 54, "sm") + "</div>";
+    card.addEventListener("click", function(){ openDetail(k.id); });
+    card.addEventListener("keydown", function(e){
+      if (e.key === "Enter" || e.key === " "){ e.preventDefault(); openDetail(k.id); }
+    });
+    wrap.appendChild(card);
+  });
+  $("templateSummary").textContent = KANTONG.map(function(k){ return k.name + " " + k.pct + "%"; }).join(" · ");
+  $("profileTemplateVal").textContent = KANTONG.map(function(k){ return k.pct; }).join("/");
+}
+function openDetail(id){
+  state.detailId = id;
+  goTo("detail");
+}
+function renderDetail(){
+  var k = kantongById(state.detailId);
+  if (!k) return;
+  var icTopup = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+  var icMove = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
+  var icPaykos = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8"/><path d="M8 12h8"/></svg>';
+  var icQris = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>';
+  $("detailHero").innerHTML =
+    '<div class="dh-top"><span class="k-ic" style="background:' + k.soft + '">' + iconSvg(k, 24) + "</span>" +
+    '<div><div class="dh-name">' + k.name + "</div>" +
+    (k.id === "kos" && state.kosLocked ? '<div class="dh-sub">Terkunci</div>' : "") + "</div></div>" +
+    '<div class="dh-main"><div class="dh-left"><span class="dh-label">Saldo kantong</span>' +
+    '<div class="dh-bal" data-bal="' + k.id + '">' + rp(k.bal) + "</div>" +
+    '<div class="dh-cap">' + (k.cap > 0 ? "dari alokasi penuh " + rp(k.cap) + " bulan ini" : "Belum ada alokasi bulan ini") + "</div></div>" +
+    ringHtml(k, 88, "lg") + "</div>" +
+    '<div class="detail-actions">' +
+    '<button class="d-act" data-dact="topup"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icTopup + "</span>Top Up</button>" +
+    (k.id === "kos"
+      ? '<button class="d-act" data-dact="paykos"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icPaykos + "</span>Bayar Kos</button>"
+      : '<button class="d-act" data-dact="move"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icMove + "</span>Pindah Dana</button>") +
+    '<button class="d-act" data-dact="qris"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icQris + "</span>Bayar QRIS</button></div>";
+  $("detailHero").querySelectorAll("[data-dact]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var act = b.getAttribute("data-dact");
+      if (act === "topup") openTopup(k.id);
+      else if (act === "move") openMove(k.id);
+      else if (act === "qris"){ state.qrisPick = k.id; openScanner(false); }
+      else if (act === "paykos"){
+        if (state.kosLocked){ toast("Kantong Kos terkunci — buka dulu untuk bayar kos."); return; }
+        if (k.bal <= 0){ toast("Kantong Kos kosong."); return; }
+        var amt = k.bal; k.bal = 0;
+        pushTx("Bayar kos bulan ini", "Kos", "kos", -amt);
+        refreshMoney(true); renderDetail();
+        toast("Kos terbayar " + rp(amt) + ".");
+      }
+    });
+  });
+  var lockWrap = $("detailLock");
+  lockWrap.innerHTML = k.lockable ? lockRowHtml(k) : "";
+  bindLock(lockWrap);
+  var list = $("detailTxList"); list.innerHTML = "";
+  var mine = state.txs.filter(function(tx){ return tx.kid === k.id; });
+  if (!mine.length) list.innerHTML = '<p class="empty-note">Belum ada transaksi di kantong ini.</p>';
+  mine.forEach(function(tx){
+    var row = document.createElement("div");
+    row.className = "tx"; row.innerHTML = txRowHtml(tx);
+    list.appendChild(row);
+  });
+}
+
+/* ================= EXCHANGE — source & destination both selectable ================= */
+var THB_RATE_IDR = 538;
+var DEST = {
+  IDR: { name: "Rupiah",           sym: "Rp",  rateIDR: 1,     dec: 0 },
+  USD: { name: "Dolar AS",         sym: "$",   rateIDR: 16200, dec: 2 },
+  SGD: { name: "Dolar Singapura",  sym: "S$",  rateIDR: 12150, dec: 2 },
+  MYR: { name: "Ringgit Malaysia", sym: "RM",  rateIDR: 3850,  dec: 2 },
+  EUR: { name: "Euro",             sym: "\u20ac",   rateIDR: 17650, dec: 2 },
+  GBP: { name: "Pound Inggris",    sym: "\u00a3",   rateIDR: 20550, dec: 2 },
+  JPY: { name: "Yen Jepang",       sym: "\u00a5",   rateIDR: 105,   dec: 0 },
+  AUD: { name: "Dolar Australia",  sym: "A$",  rateIDR: 10600, dec: 2 }
+};
+var fxWallets = { THB: 6100, USD: 0, SGD: 0, MYR: 0, EUR: 0, GBP: 0, JPY: 0, AUD: 0 };
+var fxDest = "IDR";
+var fxSrc = "THB";
+var ALL = { THB: { name: "Baht Thailand", sym: "฿", rateIDR: THB_RATE_IDR, dec: 0 } };
+Object.keys(DEST).forEach(function(c){ ALL[c] = DEST[c]; });
+var SRC_CODES = ["THB", "USD", "SGD", "MYR", "EUR", "GBP", "JPY", "AUD"];
+var DEST_CODES = ["IDR", "THB", "USD", "SGD", "MYR", "EUR", "GBP", "JPY", "AUD"];
+function srcBal(){ return fxWallets[fxSrc] || 0; }
+function roundFx(code, amt){
+  var f = Math.pow(10, ALL[code].dec);
+  return Math.round(amt * f) / f;
+}
+function destFmt(code, amt){
+  var d = ALL[code];
+  if (code === "IDR") return rp(amt);
+  return d.sym + roundFx(code, Number(amt)).toLocaleString("id-ID", { minimumFractionDigits: d.dec, maximumFractionDigits: d.dec });
+}
+function thbFmt(amt){ return destFmt("THB", amt); }
+function crossRateText(code){
+  var s = ALL[fxSrc], d = ALL[code];
+  if (code === "IDR") return "1 " + fxSrc + " = " + rp(s.rateIDR);
+  var r = s.rateIDR / d.rateIDR;
+  var dec = r >= 100 ? 2 : (r >= 1 ? 3 : 4);
+  return "1 " + fxSrc + " = " + d.sym + r.toLocaleString("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+function fxNumbers(){
+  var raw = roundFx(fxSrc, parseFloat($("fxAmountInput").value) || 0);
+  var grossIdr = raw * ALL[fxSrc].rateIDR;
+  var feeIdr = raw > 0 ? FEE : 0;
+  var netIdr = Math.max(0, grossIdr - feeIdr);
+  var d = ALL[fxDest];
+  var grossDest = roundFx(fxDest, fxDest === "IDR" ? grossIdr : grossIdr / d.rateIDR);
+  var netDest = roundFx(fxDest, fxDest === "IDR" ? netIdr : netIdr / d.rateIDR);
+  var feeDest = roundFx(fxDest, fxDest === "IDR" ? feeIdr : feeIdr / d.rateIDR);
+  return { src: fxSrc, dest: fxDest, amt: raw, grossIdr: grossIdr, feeIdr: feeIdr, netIdr: netIdr, grossDest: grossDest, netDest: netDest, feeDest: feeDest, bal: srcBal(), over: raw > srcBal() };
+}
+function hasWallets(){
+  return Object.keys(fxWallets).some(function(c){ return c !== "THB" && fxWallets[c] > 0; });
+}
+function walletsHtml(){
+  var html = '<div class="calc-row"><span style="font-weight:700;color:var(--ink)">Saldo hasil tukar</span><b></b></div>';
+  Object.keys(fxWallets).forEach(function(code){
+    if (code !== "THB" && fxWallets[code] > 0) html += '<div class="calc-row"><span>' + DEST[code].name + ' (' + code + ')</span><b>' + destFmt(code, fxWallets[code]) + '</b></div>';
+  });
+  return html;
+}
+function renderHomeWallets(){
+  var el = $("homeWallets");
+  if (!el) return;
+  el.style.display = "none"; el.innerHTML = "";
+}
+function renderFxWallets(){ /* saldo valas kini tampil di hero Beranda, tidak diulang di Tukar */ }
+function renderFx(){
+  var sSel = $("fxSrcSelect"); sSel.innerHTML = "";
+  SRC_CODES.forEach(function(code){
+    var o = document.createElement("option");
+    o.value = code;
+    o.textContent = code + " · " + ALL[code].name + " — " + destFmt(code, fxWallets[code] || 0);
+    sSel.appendChild(o);
+  });
+  sSel.value = fxSrc;
+  var dSel = $("fxDestSelect"); dSel.innerHTML = "";
+  DEST_CODES.forEach(function(code){
+    if (code === fxSrc) return;
+    var o = document.createElement("option");
+    o.value = code;
+    o.textContent = code + " · " + ALL[code].name;
+    dSel.appendChild(o);
+  });
+  dSel.value = fxDest;
+  var balNow = srcBal();
+  var balBig = $("fxThbBalBig"); if (balBig) balBig.textContent = destFmt(fxSrc, balNow);
+  $("fxSym").textContent = ALL[fxSrc].sym;
+  $("fxFromTitle").textContent = "Saldo " + ALL[fxSrc].name + " (" + fxSrc + ")";
+  var isIdr = fxDest === "IDR";
+  $("fxSplitSection").style.display = isIdr ? "" : "none";
+  if (isIdr) renderSplitPreview();
+  updateFxCalc();
+  updateFxGate();
+}
+function updateFxCalc(){
+  var n = fxNumbers();
+  $("calcSrcCode").textContent = fxSrc;
+  $("calcDestCode").textContent = fxDest;
+  $("calcRate").textContent = crossRateText(fxDest);
+  $("calcFee").textContent = fxDest === "IDR" ? rp(n.feeIdr) : destFmt(fxDest, n.feeDest) + "  (" + rp(n.feeIdr) + ")";
+  $("calcNetLabel").textContent = fxDest === "IDR" ? "Kamu terima" : "Kamu terima (" + fxDest + ")";
+  $("calcNet").textContent = destFmt(fxDest, n.netDest);
+  if (fxDest === "IDR"){
+    var amounts = splitAmounts(n.netIdr);
+    KANTONG.forEach(function(kk, ii){
+      var cell = document.querySelector('[data-split-amt="' + kk.id + '"]');
+      if (cell) cell.textContent = rp(amounts[ii]);
+    });
+  }
+}
+function renderSplitPreview(){
+  var amounts = splitAmounts(fxNumbers().netIdr);
+  var prev = $("splitPreview"); prev.innerHTML = "";
+  KANTONG.forEach(function(k, i){
+    var row = document.createElement("div");
+    row.className = "split-row";
+    row.innerHTML =
+      '<span class="s-dot" style="background:' + k.color + '"></span>' +
+      '<span class="s-name">' + k.name + "</span>" +
+      '<input type="number" min="0" max="100" value="' + k.pct + '" data-split-pct="' + k.id + '" inputmode="numeric" aria-label="Persen ' + k.name + '" style="width:62px;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);padding:6px 8px;font-size:13px;font-weight:700;text-align:right;outline:none" />' +
+      '<span class="s-pct">%</span><b data-split-amt="' + k.id + '">' + rp(amounts[i]) + "</b>";
+    prev.appendChild(row);
+  });
+  prev.querySelectorAll("[data-split-pct]").forEach(function(inp){
+    inp.addEventListener("input", function(){
+      var k = kantongById(inp.getAttribute("data-split-pct"));
+      k.pct = Math.max(0, parseInt(inp.value, 10) || 0);
+      updateFxCalc();
+      updateFxGate();
+      renderKantongFull();
+    });
+  });
+}
+$("fxSrcSelect").addEventListener("change", function(){
+  fxSrc = this.value;
+  if (fxDest === fxSrc) fxDest = "IDR";
+  /* Nominal tidak diisi otomatis — user mengisi sendiri dari saldo
+     yang tampil di kartu atas. */
+  $("fxAmountInput").value = "";
+  renderFx();
+});
+$("fxDestSelect").addEventListener("change", function(){
+  fxDest = this.value;
+  renderFx();
+});
+$("fxSwapBtn").addEventListener("click", function(){
+  if (SRC_CODES.indexOf(fxDest) === -1){ toast("Tujuan Rupiah tidak bisa jadi mata uang asal."); return; }
+  var oldSrc = fxSrc;
+  fxSrc = fxDest; fxDest = oldSrc;
+  $("fxAmountInput").value = "";
+  renderFx();
+});
+$("fxAmountInput").addEventListener("input", function(){ updateFxCalc(); updateFxGate(); });
+$("fxAllBtn").addEventListener("click", function(){
+  $("fxAmountInput").value = srcBal() > 0 ? srcBal() : "";
+  updateFxCalc(); updateFxGate();
+});
+function updateFxGate(){
+  var n = fxNumbers();
+  var total = splitTotalPct();
+  var tEl = $("splitTotal");
+  if (tEl){ tEl.textContent = total + "%"; tEl.style.color = total === 100 ? "var(--green)" : "var(--red)"; }
+  var btn = $("fxConfirm");
+  var splitOk = fxDest !== "IDR" || total === 100;
+  btn.disabled = !(n.amt > 0 && !n.over && n.netIdr > 0 && splitOk);
+  btn.textContent = srcBal() <= 0 ? "Saldo " + fxSrc + " habis" : (n.over ? "Melebihi saldo " + fxSrc : "Periksa & Tukar ke " + fxDest);
+}
+$("fxConfirm").addEventListener("click", function(){
+  var n = fxNumbers();
+  if (n.amt <= 0 || n.over) return;
+  if (fxDest === "IDR" && splitTotalPct() !== 100) return;
+  $("rvFromLabel").textContent = "Dari · " + fxSrc;
+  $("rvFrom").textContent = destFmt(fxSrc, n.amt) + " (" + fxSrc + ")";
+  $("rvTo").textContent = ALL[fxDest].name + " (" + fxDest + ")" + (fxDest === "IDR" ? " \u00b7 ke kantong" : " \u00b7 ke saldo valas");
+  $("rvRate").textContent = crossRateText(fxDest);
+  var rvGrossEl = $("rvGross"); if (rvGrossEl) rvGrossEl.textContent = destFmt(fxDest, n.grossDest);
+  $("rvFee").textContent = fxDest === "IDR" ? rp(n.feeIdr) : destFmt(fxDest, n.feeDest) + " (" + rp(n.feeIdr) + ")";
+  $("rvNet").textContent = destFmt(fxDest, n.netDest);
+  $("rvSplit").innerHTML = fxDest === "IDR" ? splitBreakdown(n.netIdr) : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + fxDest + '</b></div><div class="calc-row"><span>Sisa ' + fxSrc + '</span><b>' + destFmt(fxSrc, srcBal() - n.amt) + '</b></div>';
+  openSheet("review");
+});
+$("reviewConfirm").addEventListener("click", function(){
+  var n = fxNumbers();
+  if (n.amt <= 0 || n.over) return;
+  var btn = this;
+  btn.disabled = true; btn.textContent = "Memproses\u2026";
+  setTimeout(function(){
+    fxWallets[fxSrc] = roundFx(fxSrc, fxWallets[fxSrc] - n.amt);
+    state.remittancePending = fxWallets.THB > 0;
+    var breakdown = null, successText = "";
+    if (fxDest === "IDR"){
+      var amounts = splitAmounts(n.netIdr);
+      KANTONG.forEach(function(k, i){ k.bal += amounts[i]; k.cap = Math.max(k.cap, k.bal); });
+      pushTx("Tukar " + fxSrc + " \u2192 Rupiah (" + destFmt(fxSrc, n.amt) + ")", "Semua kantong", null, n.netIdr);
+      breakdown = splitBreakdown(n.netIdr);
+      successText = destFmt(fxSrc, n.amt) + " \u2192 " + rp(n.netIdr) + " terbagi ke 5 kantong. Sisa " + fxSrc + " " + destFmt(fxSrc, fxWallets[fxSrc]) + ".";
+    } else {
+      fxWallets[fxDest] = roundFx(fxDest, (fxWallets[fxDest] || 0) + n.netDest);
+      pushTx("Tukar " + fxSrc + " \u2192 " + fxDest + " (" + destFmt(fxSrc, n.amt) + ")", "Saldo " + fxDest, null, 0);
+      // Remove the zero-amount placeholder handling: record as info entry without affecting kantong totals.
+      state.txs.shift();
+      state.txs.unshift({ name: "Tukar " + fxSrc + " \u2192 " + ALL[fxDest].name, kantong: "Saldo " + fxDest + " \u00b7 " + destFmt(fxDest, n.netDest), kid: null, when: "Baru saja", amt: 0, fxNote: true });
+      breakdown = '<div class="calc-row"><span>Dari ' + fxSrc + '</span><b>' + destFmt(fxSrc, n.amt) + '</b></div><div class="calc-row total"><span>Masuk saldo ' + fxDest + '</span><b>' + destFmt(fxDest, n.netDest) + '</b></div><div class="calc-row"><span>Total saldo ' + fxDest + ' sekarang</span><b>' + destFmt(fxDest, fxWallets[fxDest]) + '</b></div><div class="calc-row"><span>Sisa ' + fxSrc + '</span><b>' + destFmt(fxSrc, fxWallets[fxSrc]) + '</b></div>';
+      successText = destFmt(fxSrc, n.amt) + " \u2192 " + destFmt(fxDest, n.netDest) + ". Sisa " + fxSrc + " " + destFmt(fxSrc, fxWallets[fxSrc]) + ".";
+    }
+    refreshMoney(true);
+    $("fxAmountInput").value = "";
+    renderFx();
+    btn.disabled = false; btn.textContent = "Konfirmasi Penukaran";
+    openSuccess("Penukaran berhasil", successText, breakdown);
+  }, 900);
+});
+
+/* ================= PATUNGAN ================= */
+function initials(name){ return name.split(" ").map(function(w){ return w[0]; }).join("").slice(0, 2).toUpperCase(); }
+var MEMBER_COLORS = ["#c96a1e", "#2b6cb0", "#7c4dbd", "#c2457e", "#0e7a6d", "#8a6d1b", "#4a6fa5", "#a34a2a"];
+function parseParticipantNames(){
+  var raw = $("spPeopleNames").value || "";
+  var seen = {};
+  var names = [];
+  raw.split(",").forEach(function(part){
+    var n = part.trim();
+    if (!n) return;
+    var key = n.toLowerCase();
+    if (key === "kamu" || seen[key]) return;
+    seen[key] = true;
+    names.push(n);
+  });
+  return names;
+}
+function openSplitForm(){
+  $("spFormCard").classList.add("open");
+  $("spFormCard").setAttribute("aria-hidden", "false");
+  $("spNewBtn").style.display = "none";
+  setTimeout(function(){ $("spTitle").focus(); }, 60);
+  $("scr-patungan").scrollTo({ top: 9999, behavior: "smooth" });
+}
+function closeSplitForm(){
+  $("spFormCard").classList.remove("open");
+  $("spFormCard").setAttribute("aria-hidden", "true");
+  $("spNewBtn").style.display = "";
+}
+function renderSplits(){
+  var wrap = $("splitList"); wrap.innerHTML = "";
+  if (!state.splits.length){
+    var empty = document.createElement("div");
+    empty.className = "split-empty";
+    empty.innerHTML = "<b>Belum ada patungan</b>Patungan yang kamu buat akan tampil di sini.";
+    wrap.appendChild(empty);
+    return;
+  }
+  state.splits.forEach(function(sp, idx){
+    var per = Math.round(sp.total / sp.members.length);
+    var paidCount = sp.members.filter(function(m){ return m.paid; }).length;
+    var card = document.createElement("div");
+    card.className = "split-card";
+    var html =
+      '<div class="sc-head"><div><h3>' + escHtml(sp.title) + (sp.jenis ? '<span class="jenis-tag">' + escHtml(sp.jenis) + "</span>" : "") + '</h3><div class="sc-meta">' + escHtml(sp.meta) + '</div></div>' +
+      '<div class="sc-total"><b>' + rp(sp.total) + "</b><span>" + rp(per) + " / orang</span></div></div>";
+    sp.members.forEach(function(m, mi){
+      html +=
+        '<div class="member"><span class="m-av" style="background:' + m.color + '">' + escHtml(initials(m.name)) + "</span>" +
+        '<span class="m-name">' + escHtml(m.name) + '</span><span class="m-amt">' + rp(per) + "</span>" +
+        (m.paid
+          ? '<span class="status-paid">LUNAS</span>'
+          : '<button class="remind-btn" data-remind="' + idx + ":" + mi + '">Ingatkan</button>') +
+        "</div>";
+    });
+    html += '<div class="progress-line"><i style="width:' + Math.round(paidCount / sp.members.length * 100) + '%"></i></div>';
+    card.innerHTML = html;
+    card.querySelectorAll("[data-remind]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var parts = b.getAttribute("data-remind").split(":");
+        var member = state.splits[+parts[0]].members[+parts[1]];
+        toast("Pengingat terkirim ke " + member.name + ".");
+        setTimeout(function(){
+          member.paid = true;
+          renderSplits();
+          toast(member.name + " sudah melunasi.");
+        }, 2200);
+      });
+    });
+    wrap.appendChild(card);
+  });
+}
+function updatePerPerson(){
+  var total = parseFloat($("spTotal").value) || 0;
+  var people = 1 + parseParticipantNames().length;
+  var box = $("spPerPerson");
+  if (total > 0 && people >= 2){
+    box.classList.add("show");
+    box.innerHTML = "Dibagi " + people + " orang · per orang <b>" + rp(total / people) + "</b>";
+  } else {
+    box.classList.remove("show");
+  }
+}
+$("spTotal").addEventListener("input", updatePerPerson);
+$("spPeopleNames").addEventListener("input", updatePerPerson);
+$("spNewBtn").addEventListener("click", openSplitForm);
+$("spCancel").addEventListener("click", function(){
+  closeSplitForm();
+  $("scr-patungan").scrollTo({ top: 0, behavior: "smooth" });
+});
+$("spCreate").addEventListener("click", function(){
+  var title = $("spTitle").value.trim();
+  var jenis = $("spJenis").value;
+  var total = parseFloat($("spTotal").value) || 0;
+  var names = parseParticipantNames();
+  if (!title){ toast("Isi dulu patungan ini untuk apa."); $("spTitle").focus(); return; }
+  if (total <= 0){ toast("Isi total tagihannya dulu."); $("spTotal").focus(); return; }
+  if (!names.length){ toast("Isi siapa saja yang ikut patungan."); $("spPeopleNames").focus(); return; }
+  var members = [{ name: "Kamu", color: "#0c5b40", paid: true }];
+  names.forEach(function(n, i){
+    members.push({ name: n, color: MEMBER_COLORS[i % MEMBER_COLORS.length], paid: false });
+  });
+  state.splits.unshift({ title: title, jenis: jenis, meta: "Baru saja · kamu yang bayarin dulu", total: total, members: members });
+  $("spTitle").value = ""; $("spTotal").value = ""; $("spPeopleNames").value = ""; $("spJenis").selectedIndex = 0;
+  updatePerPerson();
+  closeSplitForm();
+  renderSplits();
+  $("scr-patungan").scrollTo({ top: 0, behavior: "smooth" });
+  toast("Patungan “" + title + "” dibuat.");
+});
+/* ================= SCANNER & QRIS ================= */
+var scanTimer = null;
+function openScanner(autoDetect){
+  $("scanner").classList.add("open");
+  $("scannerText").textContent = "Arahkan kamera ke kode QRIS merchant…";
+  clearTimeout(scanTimer);
+  if (autoDetect !== false){
+    scanTimer = setTimeout(function(){
+      closeScanner();
+      state.qrisMerchant = "Warteg Bahari";
+      $("qrisAmount").value = 25000;
+      openQrisSheet();
+      toast("QRIS terdeteksi: Warteg Bahari.");
+    }, 1600);
+  }
+}
+function closeScanner(){
+  clearTimeout(scanTimer);
+  $("scanner").classList.remove("open");
+}
+$("heroQrisBtn").addEventListener("click", function(){ openScanner(true); });
+$("heroTopupBtn").addEventListener("click", function(){ openTopup(); });
+$("scanCancel").addEventListener("click", closeScanner);
+$("scanManual").addEventListener("click", function(){
+  closeScanner();
+  state.qrisMerchant = "";
+  $("qrisAmount").value = "";
+  openQrisSheet();
+});
+function openQrisSheet(){
+  $("qrisMerchant").textContent = state.qrisMerchant ? "Merchant: " + state.qrisMerchant : "Pilih kantong sumber.";
+  renderQrisPicks();
+  checkQris();
+  openSheet("qris");
+}
+function renderQrisPicks(){
+  var row = $("qrisPicks"); row.innerHTML = "";
+  KANTONG.forEach(function(k){
+    var b = document.createElement("button");
+    b.className = "pick-chip" + (state.qrisPick === k.id ? " sel" : "");
+    b.innerHTML = k.name + "<small>" + rp(k.bal) + (k.id === "kos" && state.kosLocked ? " · terkunci" : "") + "</small>";
+    b.addEventListener("click", function(){
+      state.qrisPick = k.id;
+      renderQrisPicks(); checkQris();
+    });
+    row.appendChild(b);
+  });
+}
+function checkQris(){
+  var amt = parseFloat($("qrisAmount").value) || 0;
+  var k = kantongById(state.qrisPick);
+  var warn = $("qrisWarn");
+  if (k.id === "kos" && state.kosLocked && amt > 0){
+    warn.textContent = "Kantong Kos terkunci.";
+    warn.classList.add("show"); return false;
+  }
+  if (amt > 500000){
+    warn.textContent = "Sekali bayar maks. Rp500.000.";
+    warn.classList.add("show"); return false;
+  }
+  if (amt > k.bal && amt > 0){
+    warn.textContent = "Saldo " + k.name + " kurang " + rp(amt - k.bal) + ".";
+    warn.classList.add("show"); return false;
+  }
+  warn.classList.remove("show");
+  return amt > 0;
+}
+$("qrisAmount").addEventListener("input", checkQris);
+$("qrisPay").addEventListener("click", function(){
+  var amt = parseFloat($("qrisAmount").value) || 0;
+  if (amt <= 0){ toast("Isi nominal pembayarannya dulu."); return; }
+  if (!checkQris()) return;
+  var k = kantongById(state.qrisPick);
+  k.bal -= amt;
+  var label = state.qrisMerchant ? "Bayar QRIS — " + state.qrisMerchant : "Bayar QRIS — merchant";
+  pushTx(label, k.name, k.id, -amt);
+  $("qrisAmount").value = "";
+  refreshMoney(true);
+  openSuccess("Pembayaran berhasil", rp(amt) + " dari Kantong " + k.name + " · sisa " + rp(k.bal));
+});
+
+/* ================= TOP UP ================= */
+function renderPicks(rowEl, selectedId, onPick, showBal){
+  rowEl.innerHTML = "";
+  KANTONG.forEach(function(k){
+    var b = document.createElement("button");
+    b.className = "pick-chip" + (selectedId === k.id ? " sel" : "");
+    b.innerHTML = k.name + (showBal ? "<small>" + rp(k.bal) + "</small>" : "");
+    b.addEventListener("click", function(){ onPick(k.id); });
+    rowEl.appendChild(b);
+  });
+}
+var TOPUP_METHODS = {
+  va:      { label: "Virtual Account", fee: 1000, providers: ["BCA", "BRI", "Mandiri", "BNI"] },
+  ewallet: { label: "E-Wallet", fee: 1500, providers: ["DANA", "OVO", "GoPay", "ShopeePay"] },
+  qris:    { label: "QRIS", fee: 0, providers: [] },
+  retail:  { label: "Minimarket", fee: 2500, providers: ["Indomaret", "Alfamart"] }
+};
+var topupSession = null;
+var topupTimer = null;
+function renderTopupPicks(){
+  renderPicks($("topupPicks"), state.topupPick, function(id){
+    state.topupPick = id; renderTopupPicks();
+  }, true);
+}
+function renderTopupMethods(){
+  var row = $("topupMethods"); row.innerHTML = "";
+  Object.keys(TOPUP_METHODS).forEach(function(key){
+    var m = TOPUP_METHODS[key];
+    var b = document.createElement("button");
+    b.className = "pick-chip" + (state.topupMethod === key ? " sel" : "");
+    b.innerHTML = m.label + "<small>" + (m.fee > 0 ? rp(m.fee) : "Gratis") + "</small>";
+    b.addEventListener("click", function(){
+      state.topupMethod = key;
+      state.topupProvider = m.providers[0] || "";
+      renderTopupMethods(); renderTopupProviders(); updateTopupSummary();
+    });
+    row.appendChild(b);
+  });
+}
+function renderTopupProviders(){
+  var row = $("topupProviders"); row.innerHTML = "";
+  var m = TOPUP_METHODS[state.topupMethod];
+  if (!m.providers.length){ row.style.display = "none"; return; }
+  row.style.display = "";
+  m.providers.forEach(function(p){
+    var b = document.createElement("button");
+    b.className = "pick-chip" + (state.topupProvider === p ? " sel" : "");
+    b.textContent = p;
+    b.addEventListener("click", function(){
+      state.topupProvider = p; renderTopupProviders();
+    });
+    row.appendChild(b);
+  });
+}
+function topupNumbers(){
+  var amt = parseFloat($("topupAmount").value) || 0;
+  var fee = TOPUP_METHODS[state.topupMethod].fee;
+  return { amt: amt, fee: fee, total: amt + fee };
+}
+function updateTopupSummary(){
+  var n = topupNumbers();
+  $("tuSumNominal").textContent = rp(n.amt);
+  $("tuSumFee").textContent = rp(n.fee);
+  $("tuSumTotal").textContent = rp(n.total);
+  var warn = $("topupWarn");
+  var bad = n.amt > 0 && n.amt < 10000;
+  warn.textContent = bad ? "Minimal top up Rp10.000." : "";
+  warn.classList.toggle("show", bad);
+}
+function openTopup(kid){
+  if (kid) state.topupPick = kid;
+  $("topupAmount").value = "";
+  renderTopupPicks();
+  renderTopupMethods();
+  renderTopupProviders();
+  updateTopupSummary();
+  openSheet("topup");
+}
+$("topupAmount").addEventListener("input", updateTopupSummary);
+function makePayCode(){
+  var d = "";
+  for (var i = 0; i < 12; i++) d += Math.floor(Math.random() * 10);
+  if (state.topupMethod === "va") return "8808 " + d.slice(0, 4) + " " + d.slice(4, 8) + " " + d.slice(8, 12);
+  if (state.topupMethod === "retail") return d.slice(0, 4) + " " + d.slice(4, 8) + " " + d.slice(8, 12);
+  return d;
+}
+function drawQr(container, seed){
+  container.innerHTML = "";
+  container.className = "qr-grid";
+  var s = seed * 7919 + 13;
+  function rnd(){ s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }
+  for (var y = 0; y < 21; y++){
+    for (var x = 0; x < 21; x++){
+      var cell = document.createElement("i");
+      var inTL = x < 8 && y < 8, inTR = x > 12 && y < 8, inBL = x < 8 && y > 12;
+      var on;
+      if (inTL || inTR || inBL){
+        var lx = inTR ? x - 14 : x, ly = inBL ? y - 14 : y;
+        on = (lx >= 0 && lx <= 6 && ly >= 0 && ly <= 6) &&
+             (lx === 0 || lx === 6 || ly === 0 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4));
+      } else on = rnd() > 0.52;
+      if (on) cell.className = "on";
+      container.appendChild(cell);
+    }
+  }
+}
+function stopTopupTimer(){ if (topupTimer){ clearInterval(topupTimer); topupTimer = null; } }
+function startTopupTimer(){
+  stopTopupTimer();
+  var left = 15 * 60;
+  var el = $("tpCountdown");
+  el.textContent = "15:00";
+  topupTimer = setInterval(function(){
+    left--;
+    if (left < 0){
+      stopTopupTimer();
+      topupSession = null;
+      toast("Kode pembayaran kedaluwarsa. Buat kode baru.");
+      openSheet("topup");
+      return;
+    }
+    el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  }, 1000);
+}
+$("topupNext").addEventListener("click", function(){
+  var n = topupNumbers();
+  if (n.amt <= 0){ toast("Isi nominal top up-nya dulu."); return; }
+  if (n.amt < 10000){ toast("Minimal top up Rp10.000."); return; }
+  var m = TOPUP_METHODS[state.topupMethod];
+  var k = kantongById(state.topupPick);
+  topupSession = {
+    amt: n.amt, fee: n.fee, total: n.total,
+    method: state.topupMethod, provider: state.topupProvider,
+    kid: k.id, code: makePayCode(),
+    token: Date.now() + "-" + Math.floor(Math.random() * 1e6)
+  };
+  $("tpMethodLine").textContent = m.label + (topupSession.provider ? " · " + topupSession.provider : "");
+  var wrap = $("tpCodeWrap");
+  if (state.topupMethod === "qris"){
+    wrap.innerHTML = '<div id="tpQr"></div>';
+    drawQr($("tpQr"), n.total);
+  } else if (state.topupMethod === "ewallet"){
+    wrap.innerHTML = '<div class="pay-code">0812 ···· 3456</div>';
+  } else {
+    wrap.innerHTML = '<div class="pay-code">' + topupSession.code + "</div>";
+  }
+  $("tpKantong").textContent = "Kantong " + k.name;
+  $("tpNominal").textContent = rp(n.amt);
+  $("tpFee").textContent = rp(n.fee);
+  $("tpTotal").textContent = rp(n.total);
+  openSheet("topup-pay");
+  startTopupTimer();
+});
+$("tpBackBtn").addEventListener("click", function(){
+  stopTopupTimer();
+  topupSession = null;
+  openSheet("topup");
+});
+$("tpPaidBtn").addEventListener("click", function(){
+  if (!topupSession) return;
+  stopTopupTimer();
+  var s = topupSession;
+  var m = TOPUP_METHODS[s.method];
+  $("tpCheckMethod").textContent = s.provider || m.label;
+  openSheet("topup-check");
+  setTimeout(function(){
+    if (!topupSession || topupSession.token !== s.token) return;
+    topupSession = null;
+    var k = kantongById(s.kid);
+    k.bal += s.amt; k.cap = Math.max(k.cap, k.bal);
+    pushTx("Top up via " + m.label.toLowerCase() + (s.provider ? " " + s.provider : ""), k.name, k.id, s.amt);
+    refreshMoney(true);
+    var bd =
+      '<div class="calc-row"><span>Nominal top up</span><b>' + rp(s.amt) + "</b></div>" +
+      '<div class="calc-row"><span>Biaya admin</span><b>' + rp(s.fee) + "</b></div>" +
+      '<div class="calc-row"><span>Total dibayar</span><b>' + rp(s.total) + "</b></div>" +
+      '<div class="calc-row total"><span>Masuk ke</span><b>Kantong ' + k.name + "</b></div>";
+    openSuccess("Pembayaran terverifikasi", rp(s.amt) + " masuk ke Kantong " + k.name + " · saldo " + rp(k.bal), bd);
+  }, 1900);
+});
+
+/* ================= PINDAH KANTONG ================= */
+function renderMovePicks(){
+  renderPicks($("moveFromPicks"), state.moveFrom, function(id){
+    state.moveFrom = id; renderMovePicks(); checkMove();
+  }, true);
+  renderPicks($("moveToPicks"), state.moveTo, function(id){
+    state.moveTo = id; renderMovePicks(); checkMove();
+  }, false);
+}
+function checkMove(){
+  var amt = parseFloat($("moveAmount").value) || 0;
+  var from = kantongById(state.moveFrom);
+  var warn = $("moveWarn");
+  var msg = "";
+  if (state.moveFrom === state.moveTo) msg = "Kantong asal dan tujuan tidak boleh sama.";
+  else if (from.id === "kos" && state.kosLocked && amt > 0) msg = "Kantong Kos terkunci.";
+  else if (amt > from.bal && amt > 0) msg = "Saldo " + from.name + " kurang " + rp(amt - from.bal) + ".";
+  warn.textContent = msg;
+  warn.classList.toggle("show", !!msg);
+  return !msg && amt > 0;
+}
+function openMove(fromId){
+  if (fromId) state.moveFrom = fromId;
+  if (state.moveTo === state.moveFrom) state.moveTo = state.moveFrom === "makan" ? "jajan" : "makan";
+  $("moveAmount").value = "";
+  renderMovePicks(); checkMove();
+  openSheet("move");
+}
+$("moveAmount").addEventListener("input", checkMove);
+$("moveConfirm").addEventListener("click", function(){
+  var amt = parseFloat($("moveAmount").value) || 0;
+  if (amt <= 0){ toast("Isi nominal yang mau dipindahkan dulu."); return; }
+  if (!checkMove()) return;
+  var from = kantongById(state.moveFrom), to = kantongById(state.moveTo);
+  from.bal -= amt; to.bal += amt; to.cap = Math.max(to.cap, to.bal);
+  pushTx("Pindah dari " + from.name + " ke " + to.name, to.name, to.id, amt);
+  refreshMoney(true);
+  openSuccess("Berhasil dipindahkan", rp(amt) + " pindah dari Kantong " + from.name + " ke Kantong " + to.name + ".");
+});
+
+/* ================= TABUNGAN / TARGET ================= */
+function renderGoalPicks(){
+  renderPicks($("goalPicks"), state.goalPick, function(id){
+    state.goalPick = id; renderGoalPicks(); checkGoal();
+  }, true);
+}
+function checkGoal(){
+  var amt = parseFloat($("goalAmount").value) || 0;
+  var k = kantongById(state.goalPick);
+  var warn = $("goalWarn");
+  var msg = "";
+  if (!goalById(state.activeGoalId)) msg = "";
+  else if (k.id === "kos" && state.kosLocked && amt > 0) msg = "Kantong Kos terkunci.";
+  else if (amt > k.bal && amt > 0) msg = "Saldo " + k.name + " hanya " + rp(k.bal) + ".";
+  warn.textContent = msg;
+  warn.classList.toggle("show", !!msg);
+  return !msg && amt > 0;
+}
+function openGoalSheet(goalId){
+  state.activeGoalId = goalId;
+  renderGoals();
+  renderGoalPicks(); checkGoal();
+  openSheet("goal");
+}
+$("goalNewBtn").addEventListener("click", openGoalForm);
+$("goalCancelBtn").addEventListener("click", function(){
+  closeGoalForm();
+  $("scr-kantong").scrollTo({ top: 0, behavior: "smooth" });
+});
+$("goalCreateBtn").addEventListener("click", function(){
+  var name = $("goalNameInput").value.trim();
+  var target = parseFloat($("goalTargetInput").value) || 0;
+  var note = $("goalNoteInput").value.trim();
+  if (!name){ toast("Isi nama targetnya dulu."); $("goalNameInput").focus(); return; }
+  if (target <= 0){ toast("Isi jumlah targetnya dulu."); $("goalTargetInput").focus(); return; }
+  var g = { id: "g" + Date.now(), name: name, note: note, target: target, saved: 0 };
+  state.goals.unshift(g);
+  state.activeGoalId = g.id;
+  $("goalNameInput").value = ""; $("goalTargetInput").value = ""; $("goalNoteInput").value = "";
+  closeGoalForm();
+  renderGoals();
+  $("scr-kantong").scrollTo({ top: 0, behavior: "smooth" });
+  toast("Target “" + name + "” dibuat.");
+});
+document.querySelectorAll("[data-goal-amt]").forEach(function(b){
+  b.addEventListener("click", function(){
+    $("goalAmount").value = b.getAttribute("data-goal-amt");
+    document.querySelectorAll("[data-goal-amt]").forEach(function(x){ x.classList.toggle("sel", x === b); });
+    checkGoal();
+  });
+});
+$("goalAmount").addEventListener("input", checkGoal);
+$("goalConfirm").addEventListener("click", function(){
+  var g = goalById(state.activeGoalId);
+  if (!g){ toast("Buat target dulu."); closeSheet(); return; }
+  var amt = parseFloat($("goalAmount").value) || 0;
+  if (amt <= 0){ toast("Isi nominal tabungannya dulu."); return; }
+  if (!checkGoal()) return;
+  var k = kantongById(state.goalPick);
+  k.bal -= amt;
+  g.saved += amt;
+  pushTx("Nabung — " + g.name, k.name, k.id, -amt);
+  renderGoals();
+  refreshMoney(true);
+  openSuccess("Tabungan bertambah", rp(amt) + " dari " + k.name + " · " + g.name + " terkumpul " + rp(g.saved) + " / " + rp(g.target));
+});
+
+/* ================= TEMPLATE EDITOR ================= */
+function openTemplate(){
+  var wrap = $("tplRows"); wrap.innerHTML = "";
+  KANTONG.forEach(function(k){
+    var row = document.createElement("div");
+    row.className = "tpl-row";
+    row.innerHTML =
+      '<span class="s-dot" style="background:' + k.color + '"></span>' +
+      '<span class="t-name">' + k.name + "</span>" +
+      '<input type="number" min="0" max="100" value="' + k.pct + '" data-tpl="' + k.id + '" inputmode="numeric" />' +
+      '<span class="t-pct">%</span>';
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll("[data-tpl]").forEach(function(inp){
+    inp.addEventListener("input", updateTplTotal);
+  });
+  updateTplTotal();
+  openSheet("template");
+}
+function tplTotal(){
+  var t = 0;
+  document.querySelectorAll("[data-tpl]").forEach(function(inp){ t += parseInt(inp.value, 10) || 0; });
+  return t;
+}
+function updateTplTotal(){
+  var t = tplTotal(), el = $("tplTotalVal");
+  el.textContent = t + "%";
+  el.className = t === 100 ? "good" : "bad";
+  $("tplSave").disabled = t !== 100;
+}
+$("editTemplateBtn").addEventListener("click", openTemplate);
+$("profileTemplateBtn").addEventListener("click", openTemplate);
+$("tplSave").addEventListener("click", function(){
+  if (tplTotal() !== 100) return;
+  document.querySelectorAll("[data-tpl]").forEach(function(inp){
+    kantongById(inp.getAttribute("data-tpl")).pct = parseInt(inp.value, 10) || 0;
+  });
+  renderKantongFull();
+  renderFx();
+  closeSheet();
+  toast("Template disimpan.");
+});
+
+/* ================= SHARED REFRESH ================= */
+function pushTx(name, kantong, kid, amt){
+  state.txs.unshift({ name: name, kantong: kantong, kid: kid, when: "Baru saja", amt: amt });
+}
+function refreshMoney(animate){
+  renderHero(animate);
+  renderKantongGrid();
+  renderKantongFull();
+  renderTxs();
+  renderGoal();
+  document.querySelectorAll("[data-bal]").forEach(function(el){
+    el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+  });
+}
+
+/* ================= PROFIL MISC ================= */
+$("bioToggle").addEventListener("change", function(){
+  toast(this.checked ? "Biometrik diaktifkan." : "Biometrik dimatikan. Masuk aplikasi memakai PIN.");
+});
+$("langBtn").addEventListener("click", function(){
+  var el = $("langVal");
+  var en = el.textContent !== "English";
+  el.textContent = en ? "English" : "Indonesia";
+  toast(en ? "Language: English." : "Bahasa: Indonesia.");
+});
+$("helpBtn").addEventListener("click", function(){ toast("Pusat bantuan dwibahasa ID / EN."); });
+$("blockBtn").addEventListener("click", function(){ toast("Blokir akun butuh verifikasi paspor di pusat bantuan."); });
+function tickClock(){
+  var d = new Date();
+  $("clock").textContent = String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0");
+}
+tickClock(); setInterval(tickClock, 30000);
+
+/* ================= INIT ================= */
+bindGoto();
+renderKantongGrid();
+renderHero(false);
+renderTxs();
+renderFx();
+renderKantongFull();
+renderSplits();
+renderGoal();
