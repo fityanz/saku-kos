@@ -580,8 +580,9 @@ button.set-row{cursor:pointer}
   transition:transform .18s ease;
 }
 .tab.exchange:active .ex-fab{transform:scale(.93)}
-.tab.exchange span{color:var(--ink-3)}
-.tab.exchange.sel span{color:var(--green)}
+.tab.exchange span:not(.ex-fab){color:var(--ink-3)}
+.tab.exchange.sel span:not(.ex-fab){color:var(--green)}
+.tab.exchange.sel .ex-fab{color:#fff}
 
 
 /* ---------- Biometric popup ---------- */
