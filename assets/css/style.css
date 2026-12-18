@@ -745,7 +745,7 @@ button.set-row{cursor:pointer}
 }
 .tu-amount-line{display:flex;align-items:baseline;gap:8px;margin-top:4px}
 .tu-cur{font-size:21px;font-weight:800;color:var(--ink-3);flex:none}
-.sheet .tu-amount-line input[type="number"]{
+.sheet .tu-amount-line input{
   border:none;border-radius:0;background:transparent;padding:0;min-height:42px;
   font-size:32px;font-weight:800;line-height:1.15;letter-spacing:-.02em;color:var(--ink);
   font-variant-numeric:tabular-nums;
@@ -782,7 +782,8 @@ button.set-row{cursor:pointer}
   padding:2px 8px;border-radius:999px;white-space:nowrap;flex:none;
 }
 .tu-method-item.sel .tu-m-badge{background:var(--card);border:1px solid color-mix(in srgb,var(--green) 30%,transparent)}
-.tu-m-fee{font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none}
+.tu-m-fee{font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none;text-align:right;line-height:1.25}
+.tu-m-fee.tariff-card{font-size:11px;max-width:116px;white-space:normal}
 .tu-m-radio{
   width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none;
   display:flex;align-items:center;justify-content:center;transition:all .15s ease;

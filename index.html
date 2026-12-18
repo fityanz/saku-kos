@@ -510,7 +510,7 @@
             <label for="topupAmount" class="tu-amount-label">Nominal</label>
             <div class="tu-amount-line">
               <span class="tu-cur" aria-hidden="true">Rp</span>
-              <input type="number" id="topupAmount" placeholder="0" min="10000" step="1000" inputmode="numeric" enterkeyhint="done" aria-describedby="tuMetaLine topupWarn" />
+              <input type="text" id="topupAmount" placeholder="0" inputmode="numeric" maxlength="9" autocomplete="off" enterkeyhint="done" aria-describedby="tuMetaLine topupWarn" />
             </div>
             <div class="tu-presets" id="topupPresets" aria-label="Pilih cepat nominal">
               <button type="button" class="tu-preset" data-tu-amt="50000" aria-label="Rp50.000">50 rb</button>

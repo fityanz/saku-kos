@@ -1173,6 +1173,9 @@ $("qrisPay").addEventListener("click", function(){
 
 /* ================= TOP UP ================= */
 /* Satu sumber kebenaran biaya Top Up — acuan tarif contoh Midtrans (dicek 19 Des 2026) */
+var TOPUP_MIN = 10000;
+var TOPUP_MAX = 2000000;
+var TOPUP_MAX_DIGITS = 7; // Rp2.000.000 = 7 digit
 var TOPUP_GATEWAY_FEES = {
   qrisRate: 0.007,    // QRIS 0,7% dibulatkan ke atas kelipatan Rp100
   ewalletRate: 0.02,  // E-Wallet 2% (menutup tarif tertinggi 1,5%–2%) kelipatan Rp100
@@ -1186,6 +1189,20 @@ var TOPUP_GATEWAY_FEES = {
 function ceil100(n){
   var cleaned = Math.round(n * 1e6) / 1e6;
   return Math.ceil(cleaned / 100) * 100;
+}
+function parseTopupDigits(raw){
+  return String(raw || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, TOPUP_MAX_DIGITS);
+}
+function formatTopupInput(digits){
+  return digits ? Number(digits).toLocaleString("id-ID") : "";
+}
+function readTopupAmount(){
+  var digits = parseTopupDigits($("topupAmount").value);
+  return digits ? parseInt(digits, 10) : 0;
+}
+function setTopupAmount(val){
+  var digits = parseTopupDigits(val);
+  $("topupAmount").value = formatTopupInput(digits);
 }
 
 function renderPicks(rowEl, selectedId, onPick, opts){
@@ -1266,17 +1283,17 @@ function calcTopupFee(m, amt){
   if (m.feeType === "card") return ceil100((amt * m.rate + m.fixed) * m.vat);
   return 0;
 }
-function topupMethodRowFeeText(m, amt){
+function topupMethodTariffText(m){
   if (m.feeType === "percent") return topupPctText(m.rate);
   if (m.feeType === "flat") return rp(m.fee);
-  if (m.feeType === "card") return amt > 0 ? rp(calcTopupFee(m, amt)) : "—";
+  if (m.feeType === "card") return "(" + topupPctText(m.rate) + " + " + rp(m.fixed) + ") + PPN " + Math.round((m.vat - 1) * 100) + "%";
   return rp(0);
 }
 function topupFeeSummaryLabel(m){
   return m.feeType === "percent" ? "Biaya (" + topupPctText(m.rate) + ")" : "Biaya";
 }
 function topupNumbers(){
-  var amt = parseFloat($("topupAmount").value) || 0;
+  var amt = readTopupAmount();
   var m = TOPUP_METHODS[state.topupMethod];
   var fee = calcTopupFee(m, amt);
   var total = amt > 0 ? amt + fee : 0;
@@ -1291,7 +1308,6 @@ function renderTopupPicks(){
 }
 function renderTopupMethods(){
   var list = $("topupMethods");
-  var curAmt = parseFloat($("topupAmount").value) || 0;
   list.innerHTML = "";
   TOPUP_METHOD_ORDER.forEach(function(key){
     var m = TOPUP_METHODS[key];
@@ -1309,7 +1325,7 @@ function renderTopupMethods(){
       '<span class="tu-m-ic" aria-hidden="true">' + m.icon + "</span>" +
       '<span class="tu-m-name-wrap"><span class="tu-m-name">' + m.label + "</span>" +
       (m.badge ? '<span class="tu-m-badge">' + m.badge + "</span>" : "") + "</span>" +
-      '<span class="tu-m-fee" data-tu-fee="' + key + '">' + topupMethodRowFeeText(m, curAmt) + "</span>" +
+      '<span class="tu-m-fee' + (m.feeType === "card" ? " tariff-card" : "") + '" data-tu-fee="' + key + '">' + topupMethodTariffText(m) + "</span>" +
       '<span class="tu-m-radio" aria-hidden="true">' + (isSel ? TOPUP_CHECK_SVG : "") + "</span>";
     row.addEventListener("click", function(){
       state.topupMethod = key;
@@ -1351,10 +1367,6 @@ function syncTopupPresets(amt){
 function updateTopupSummary(){
   var n = topupNumbers();
   var m = n.method;
-  TOPUP_METHOD_ORDER.forEach(function(key){
-    var cell = document.querySelector('[data-tu-fee="' + key + '"]');
-    if (cell) cell.textContent = topupMethodRowFeeText(TOPUP_METHODS[key], n.amt);
-  });
   $("tuSumKantong").textContent = sourceName(state.topupPick);
   $("tuSumNominal").textContent = rp(n.amt);
   $("tuSumFeeLabel").textContent = topupFeeSummaryLabel(m);
@@ -1369,27 +1381,47 @@ function updateTopupSummary(){
   $("topupNext").textContent = m.isCard ? "Bayar Sekarang" : "Buat Kode Bayar";
 
   var warn = $("topupWarn");
-  var bad = n.amt > 0 && n.amt < 10000;
-  warn.textContent = bad ? "Minimal top up Rp10.000." : "";
-  warn.classList.toggle("show", bad);
-  $("topupAmount").setAttribute("aria-invalid", bad ? "true" : "false");
+  var tooLow = n.amt > 0 && n.amt < TOPUP_MIN;
+  var tooHigh = n.amt > TOPUP_MAX;
+  var msg = tooHigh ? "Maksimal top up " + rp(TOPUP_MAX) + "." : (tooLow ? "Minimal top up " + rp(TOPUP_MIN) + "." : "");
+  warn.textContent = msg;
+  warn.classList.toggle("show", !!msg);
+  $("topupAmount").setAttribute("aria-invalid", msg ? "true" : "false");
+  $("topupNext").disabled = tooLow || tooHigh;
   syncTopupPresets(n.amt);
 }
 function openTopup(kid){
   state.topupPick = kid || "main";
   state.topupMethod = "qris";
   state.topupProvider = "";
-  $("topupAmount").value = "";
+  setTopupAmount("");
   renderTopupPicks();
   renderTopupMethods();
   updateTopupSummary();
   openSheet("topup");
   $("sheet").scrollTop = 0;
 }
-$("topupAmount").addEventListener("input", updateTopupSummary);
+$("topupAmount").addEventListener("input", function(){
+  var el = this;
+  var raw = el.value;
+  var caret = el.selectionStart || 0;
+  var digitsBefore = raw.slice(0, caret).replace(/\D/g, "").length;
+  var digits = parseTopupDigits(raw);
+  var formatted = formatTopupInput(digits);
+  if (el.value !== formatted){
+    el.value = formatted;
+    var pos = 0, seen = 0;
+    while (pos < formatted.length && seen < digitsBefore){
+      if (/\d/.test(formatted[pos])) seen++;
+      pos++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch (e) {}
+  }
+  updateTopupSummary();
+});
 document.querySelectorAll("[data-tu-amt]").forEach(function(b){
   b.addEventListener("click", function(){
-    $("topupAmount").value = b.getAttribute("data-tu-amt");
+    setTopupAmount(b.getAttribute("data-tu-amt"));
     updateTopupSummary();
   });
 });
@@ -1468,12 +1500,20 @@ $("topupNext").addEventListener("click", function(){
     toast("Isi nominal top up-nya dulu.");
     return;
   }
-  if (n.amt < 10000){
-    $("topupWarn").textContent = "Minimal top up Rp10.000.";
+  if (n.amt < TOPUP_MIN){
+    $("topupWarn").textContent = "Minimal top up " + rp(TOPUP_MIN) + ".";
     $("topupWarn").classList.add("show");
     $("topupAmount").setAttribute("aria-invalid", "true");
     $("topupAmount").focus();
-    toast("Minimal top up Rp10.000.");
+    toast("Minimal top up " + rp(TOPUP_MIN) + ".");
+    return;
+  }
+  if (n.amt > TOPUP_MAX){
+    $("topupWarn").textContent = "Maksimal top up " + rp(TOPUP_MAX) + ".";
+    $("topupWarn").classList.add("show");
+    $("topupAmount").setAttribute("aria-invalid", "true");
+    $("topupAmount").focus();
+    toast("Maksimal top up " + rp(TOPUP_MAX) + ".");
     return;
   }
   var m = n.method;
