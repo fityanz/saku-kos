@@ -674,8 +674,27 @@ function renderGoals(){
         var card = document.createElement("div");
         card.className = "goal-card goal-card-item";
         card.style.marginTop = "0"; card.style.marginBottom = "12px";
-        card.innerHTML = goalCardHtml(g, false) + '<button class="goal-add-btn" type="button">Nabung</button>';
+        card.innerHTML = goalCardHtml(g, false) +
+          '<div class="goal-actions">' +
+          '<button class="goal-add-btn" type="button">Nabung</button>' +
+          '<button class="goal-wd-btn" type="button"' + (g.saved <= 0 ? " disabled" : "") + '>Tarik Dana</button>' +
+          '<button class="goal-del-btn' + (g.saved > 0 ? " locked" : "") + '" type="button" aria-label="Hapus target ' + escHtml(g.name) + '"' + (g.saved > 0 ? ' aria-disabled="true"' : "") + '>Hapus</button>' +
+          '</div>';
         card.querySelector(".goal-add-btn").addEventListener("click", function(){ openGoalSheet(g.id); });
+        card.querySelector(".goal-wd-btn").addEventListener("click", function(){
+          if (g.saved <= 0) return;
+          openGoalWithdrawSheet(g.id);
+        });
+        card.querySelector(".goal-del-btn").addEventListener("click", function(){
+          if (g.saved > 0){
+            toast("Tarik semua dana dulu sebelum hapus target.");
+            return;
+          }
+          state.goals = state.goals.filter(function(item){ return item.id !== g.id; });
+          if (state.activeGoalId === g.id) state.activeGoalId = state.goals[0] ? state.goals[0].id : null;
+          renderGoals();
+          toast("Target “" + g.name + "” dihapus.");
+        });
         wrap.appendChild(card);
       });
     }
@@ -1879,6 +1898,58 @@ $("goalConfirm").addEventListener("click", function(){
   renderGoals();
   refreshMoney(true);
   openSuccess("Tabungan bertambah", rp(amt) + " dari " + sourceName(state.goalPick) + " · " + g.name + " terkumpul " + rp(g.saved) + " / " + rp(g.target));
+});
+function checkGoalWithdraw(){
+  var g = goalById(state.activeGoalId);
+  var amt = parseFloat($("gwAmount").value) || 0;
+  var warn = $("gwWarn");
+  var msg = "";
+  if (!g || g.saved <= 0) msg = "Belum ada dana terkumpul.";
+  else if (amt > g.saved) msg = "Melebihi dana terkumpul (" + rp(g.saved) + ").";
+  warn.textContent = msg;
+  warn.classList.toggle("show", !!msg);
+  $("gwConfirm").disabled = !(g && amt > 0 && amt <= g.saved);
+  return !msg && amt > 0 && g && amt <= g.saved;
+}
+function openGoalWithdrawSheet(goalId){
+  var g = goalById(goalId);
+  if (!g || g.saved <= 0){ toast("Belum ada dana untuk ditarik."); return; }
+  state.activeGoalId = goalId;
+  $("gwSheetTitle").textContent = "Tarik · " + g.name;
+  $("gwSheetInfo").textContent = "Terkumpul " + rp(g.saved);
+  $("gwAmount").value = "";
+  document.querySelectorAll("[data-gw-pct]").forEach(function(b){ b.classList.remove("sel"); });
+  checkGoalWithdraw();
+  openSheet("goal-withdraw");
+  $("sheet").scrollTop = 0;
+}
+document.querySelectorAll("[data-gw-pct]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var g = goalById(state.activeGoalId);
+    if (!g) return;
+    var pct = parseInt(b.getAttribute("data-gw-pct"), 10);
+    var amt = pct === 100 ? g.saved : Math.floor(g.saved * pct / 100);
+    $("gwAmount").value = amt > 0 ? amt : "";
+    document.querySelectorAll("[data-gw-pct]").forEach(function(x){ x.classList.toggle("sel", x === b); });
+    checkGoalWithdraw();
+  });
+});
+$("gwAmount").addEventListener("input", function(){
+  document.querySelectorAll("[data-gw-pct]").forEach(function(b){ b.classList.remove("sel"); });
+  checkGoalWithdraw();
+});
+$("gwConfirm").addEventListener("click", function(){
+  var g = goalById(state.activeGoalId);
+  if (!g){ closeSheet(); return; }
+  var amt = parseFloat($("gwAmount").value) || 0;
+  if (amt <= 0){ toast("Isi nominal yang mau ditarik dulu."); return; }
+  if (!checkGoalWithdraw()) return;
+  g.saved -= amt;
+  addBalance("main", amt);
+  pushTx("Tarik tabungan — " + g.name, "Saldo Utama", "main", amt);
+  renderGoals();
+  refreshMoney(true);
+  openSuccess("Dana tabungan ditarik", rp(amt) + " kembali ke Saldo Utama · sisa " + g.name + " " + rp(g.saved) + " / " + rp(g.target));
 });
 
 /* ================= TEMPLATE EDITOR ================= */

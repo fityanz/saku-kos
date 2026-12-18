@@ -286,6 +286,7 @@
         <!-- ======== PATUNGAN ======== -->
         <section class="screen" id="scr-patungan">
           <h2 class="screen-title">Patungan</h2>
+          <p class="sp-note" id="splitNote">Pencatatan saja, saldo tidak berkurang.</p>
           <div id="splitList"></div>
 
           <button class="cta sp-new-btn" id="spNewBtn">
@@ -617,6 +618,20 @@
           <div class="warn" id="goalWarn"></div>
           <button class="cta" id="goalConfirm">Nabung</button>
           <button class="cta ghost" data-close-sheet>Batal</button>
+        </div>
+
+        <div class="sheet-view" id="view-goal-withdraw">
+          <h3 id="gwSheetTitle">Tarik Tabungan</h3>
+          <p class="sheet-sub"><b id="gwSheetInfo">—</b> · ke Saldo Utama</p>
+          <input type="number" id="gwAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" />
+          <div class="pick-row">
+            <button type="button" class="pick-chip" data-gw-pct="25">25%</button>
+            <button type="button" class="pick-chip" data-gw-pct="50">50%</button>
+            <button type="button" class="pick-chip" data-gw-pct="100">Semua</button>
+          </div>
+          <div class="warn" id="gwWarn" role="alert"></div>
+          <button class="cta" id="gwConfirm" type="button">Tarik ke Saldo Utama</button>
+          <button class="cta ghost" type="button" data-close-sheet>Batal</button>
         </div>
 
         <div class="sheet-view" id="view-template">
