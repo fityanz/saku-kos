@@ -465,8 +465,10 @@ function foreignBalances(){
     .sort(function(a, b){ return fxWallets[b] * ALL[b].rateIDR - fxWallets[a] * ALL[a].rateIDR; });
 }
 function renderHero(animate){
-  var spd = safePerDay(), el = $("safePerDay");
-  if (animate){
+  var kos = kantongById("kos");
+  var hasKos = !!(kos && kos.bal > 0);
+  var spd = hasKos ? safePerDay() : 0, el = $("safePerDay");
+  if (animate && hasKos){
     var cur = parseInt(el.getAttribute("data-val") || "0", 10);
     countUp(el, cur, spd, 700, function(v){ return rp(v); });
   } else {
@@ -538,11 +540,11 @@ function renderHero(animate){
     ctaEl.textContent = "Tukar Valas";
     ctaEl.setAttribute("data-action", "exchange");
   }
-  $("safeCard").style.display = idr > 0 ? "" : "none";
+  $("safeCard").style.display = hasKos ? "" : "none";
   var sdEl = $("safeDaysLabel"); if (sdEl) sdEl.textContent = remainingDays() + " hr";
   $("chipDay").textContent = "Hari " + state.day + "/" + state.cycle;
   $("monthBarFill").style.width = Math.round(state.day / state.cycle * 100) + "%";
-  var hemat = idr > 0 && spd < 50000;
+  var hemat = hasKos && spd < 50000;
   $("hematBanner").classList.toggle("show", hemat);
   if (hemat){
     $("hematText").textContent = "Sisa aman " + rp(spd) + "/hr · " + remainingDays() + " hari lagi.";
