@@ -40,6 +40,9 @@ function escHtml(s){
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
   });
 }
+function wrapBaht(html){
+  return String(html).replace(/฿/g, '<span class="baht-sym">฿</span>');
+}
 function rp(n){ return "Rp" + Math.round(n).toLocaleString("id-ID"); }
 function kantongById(id){ for (var i=0;i<KANTONG.length;i++) if (KANTONG[i].id===id) return KANTONG[i]; return null; }
 function totalBalance(){
@@ -154,7 +157,7 @@ function closeSheet(){
 }
 function openSuccess(title, text, breakdownHtml){
   $("successTitle").textContent = title;
-  $("successText").textContent = text;
+  $("successText").innerHTML = wrapBaht(escHtml(text));
   var bd = $("successBreakdown");
   if (breakdownHtml){ bd.innerHTML = breakdownHtml; bd.style.display = "block"; }
   else bd.style.display = "none";
@@ -388,11 +391,11 @@ function renderHero(animate){
     divEl.style.display = "";
     bottomEl.style.display = "";
     $("heroBottomLabel").textContent = "Sisa " + code;
-    $("heroBottomAmt").textContent = destFmt(code, fxWallets[code]);
+    $("heroBottomAmt").innerHTML = destFmtHtml(code, fxWallets[code]);
     var rateHtml = "1 " + code + " = " + rp(ALL[code].rateIDR);
     var extras = fx.slice(shownCount);
     if (extras.length){
-      rateHtml += "<br />" + extras.map(function(c){ return c + " " + destFmt(c, fxWallets[c]); }).join("<br />");
+      rateHtml += "<br />" + extras.map(function(c){ return c + " " + destFmtHtml(c, fxWallets[c]); }).join("<br />");
     }
     $("heroBottomRate").innerHTML = rateHtml;
   }
@@ -409,7 +412,7 @@ function renderHero(animate){
   } else if (fx.length){
     var top = fx[0];
     $("heroKlabel").textContent = top === "THB" ? "Kiriman 1 Des · THB" : "Saldo " + top;
-    $("currentMoney").textContent = destFmt(top, fxWallets[top]);
+    $("currentMoney").innerHTML = destFmtHtml(top, fxWallets[top]);
     $("heroSub").textContent = top === "THB" ? "Dari Ayah · Bangkok" : "Saldo valas";
     if (fx.length > 1) showBottom(fx[1], 2); else hideBottom();
     $("heroCta").textContent = "Tukar " + top;
@@ -431,9 +434,11 @@ function renderHero(animate){
   }
 }
 function txRowHtml(tx){
+  var nameHtml = wrapBaht(escHtml(tx.name));
+  var subHtml = wrapBaht(escHtml(tx.kantong)) + " · " + escHtml(tx.when);
   if (tx.fxNote){
     return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>' +
-      '<span class="t-tx"><b>' + tx.name + "</b><span>" + tx.kantong + " · " + tx.when + "</span></span>" +
+      '<span class="t-tx"><b>' + nameHtml + "</b><span>" + subHtml + "</span></span>" +
       '<span class="t-amt">Tukar</span>';
   }
   return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -441,7 +446,7 @@ function txRowHtml(tx){
       ? '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>'
       : '<path d="M3 6h18l-2 12a2 2 0 0 1-2 1.7H7.3A2 2 0 0 1 5.3 18L3 6Z"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>') +
     "</svg></span>" +
-    '<span class="t-tx"><b>' + tx.name + "</b><span>" + tx.kantong + " · " + tx.when + "</span></span>" +
+    '<span class="t-tx"><b>' + nameHtml + "</b><span>" + subHtml + "</span></span>" +
     '<span class="t-amt' + (tx.amt > 0 ? " plus" : "") + '">' + (tx.amt > 0 ? "+" : "−") + rp(Math.abs(tx.amt)) + "</span>";
 }
 function renderTxs(){
@@ -698,6 +703,9 @@ function destFmt(code, amt){
   if (code === "IDR") return rp(amt);
   return d.sym + roundFx(code, Number(amt)).toLocaleString("id-ID", { minimumFractionDigits: d.dec, maximumFractionDigits: d.dec });
 }
+function destFmtHtml(code, amt){
+  return wrapBaht(escHtml(destFmt(code, amt)));
+}
 function thbFmt(amt){ return destFmt("THB", amt); }
 function crossRateText(code){
   var s = ALL[fxSrc], d = ALL[code];
@@ -723,7 +731,7 @@ function hasWallets(){
 function walletsHtml(){
   var html = '<div class="calc-row"><span style="font-weight:700;color:var(--ink)">Saldo hasil tukar</span><b></b></div>';
   Object.keys(fxWallets).forEach(function(code){
-    if (code !== "THB" && fxWallets[code] > 0) html += '<div class="calc-row"><span>' + DEST[code].name + ' (' + code + ')</span><b>' + destFmt(code, fxWallets[code]) + '</b></div>';
+    if (code !== "THB" && fxWallets[code] > 0) html += '<div class="calc-row"><span>' + DEST[code].name + ' (' + code + ')</span><b>' + destFmtHtml(code, fxWallets[code]) + '</b></div>';
   });
   return html;
 }
@@ -752,8 +760,8 @@ function renderFx(){
   });
   dSel.value = fxDest;
   var balNow = srcBal();
-  var balBig = $("fxThbBalBig"); if (balBig) balBig.textContent = destFmt(fxSrc, balNow);
-  $("fxSym").textContent = ALL[fxSrc].sym;
+  var balBig = $("fxThbBalBig"); if (balBig) balBig.innerHTML = destFmtHtml(fxSrc, balNow);
+  $("fxSym").innerHTML = wrapBaht(escHtml(ALL[fxSrc].sym));
   $("fxFromTitle").textContent = "Saldo " + fxSrc;
   var isIdr = fxDest === "IDR";
   $("fxSplitSection").style.display = isIdr ? "" : "none";
@@ -765,10 +773,10 @@ function updateFxCalc(){
   var n = fxNumbers();
   $("calcSrcCode").textContent = fxSrc;
   $("calcDestCode").textContent = fxDest;
-  $("calcRate").textContent = crossRateText(fxDest);
-  $("calcFee").textContent = fxDest === "IDR" ? rp(n.feeIdr) : destFmt(fxDest, n.feeDest) + "  (" + rp(n.feeIdr) + ")";
+  $("calcRate").innerHTML = wrapBaht(escHtml(crossRateText(fxDest)));
+  $("calcFee").innerHTML = fxDest === "IDR" ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + "  (" + escHtml(rp(n.feeIdr)) + ")";
   $("calcNetLabel").textContent = fxDest === "IDR" ? "Terima" : "Terima (" + fxDest + ")";
-  $("calcNet").textContent = destFmt(fxDest, n.netDest);
+  $("calcNet").innerHTML = destFmtHtml(fxDest, n.netDest);
   if (fxDest === "IDR"){
     var amounts = splitAmounts(n.netIdr);
     KANTONG.forEach(function(kk, ii){
@@ -839,13 +847,13 @@ $("fxConfirm").addEventListener("click", function(){
   if (n.amt <= 0 || n.over) return;
   if (fxDest === "IDR" && splitTotalPct() !== 100) return;
   $("rvFromLabel").textContent = "Dari · " + fxSrc;
-  $("rvFrom").textContent = destFmt(fxSrc, n.amt) + " (" + fxSrc + ")";
+  $("rvFrom").innerHTML = destFmtHtml(fxSrc, n.amt) + " (" + escHtml(fxSrc) + ")";
   $("rvTo").textContent = ALL[fxDest].name + " (" + fxDest + ")";
-  $("rvRate").textContent = crossRateText(fxDest);
-  var rvGrossEl = $("rvGross"); if (rvGrossEl) rvGrossEl.textContent = destFmt(fxDest, n.grossDest);
-  $("rvFee").textContent = fxDest === "IDR" ? rp(n.feeIdr) : destFmt(fxDest, n.feeDest) + " (" + rp(n.feeIdr) + ")";
-  $("rvNet").textContent = destFmt(fxDest, n.netDest);
-  $("rvSplit").innerHTML = fxDest === "IDR" ? splitBreakdown(n.netIdr) : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + fxDest + '</b></div><div class="calc-row"><span>Sisa ' + fxSrc + '</span><b>' + destFmt(fxSrc, srcBal() - n.amt) + '</b></div>';
+  $("rvRate").innerHTML = wrapBaht(escHtml(crossRateText(fxDest)));
+  var rvGrossEl = $("rvGross"); if (rvGrossEl) rvGrossEl.innerHTML = destFmtHtml(fxDest, n.grossDest);
+  $("rvFee").innerHTML = fxDest === "IDR" ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + " (" + escHtml(rp(n.feeIdr)) + ")";
+  $("rvNet").innerHTML = destFmtHtml(fxDest, n.netDest);
+  $("rvSplit").innerHTML = fxDest === "IDR" ? splitBreakdown(n.netIdr) : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + escHtml(fxDest) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>';
   openSheet("review");
 });
 $("reviewConfirm").addEventListener("click", function(){
@@ -869,7 +877,7 @@ $("reviewConfirm").addEventListener("click", function(){
       // Remove the zero-amount placeholder handling: record as info entry without affecting kantong totals.
       state.txs.shift();
       state.txs.unshift({ name: "Tukar " + fxSrc + " \u2192 " + ALL[fxDest].name, kantong: "Saldo " + fxDest + " \u00b7 " + destFmt(fxDest, n.netDest), kid: null, when: "Baru saja", amt: 0, fxNote: true });
-      breakdown = '<div class="calc-row"><span>Dari ' + fxSrc + '</span><b>' + destFmt(fxSrc, n.amt) + '</b></div><div class="calc-row total"><span>Masuk saldo ' + fxDest + '</span><b>' + destFmt(fxDest, n.netDest) + '</b></div><div class="calc-row"><span>Total saldo ' + fxDest + '</span><b>' + destFmt(fxDest, fxWallets[fxDest]) + '</b></div><div class="calc-row"><span>Sisa ' + fxSrc + '</span><b>' + destFmt(fxSrc, fxWallets[fxSrc]) + '</b></div>';
+      breakdown = '<div class="calc-row"><span>Dari ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, n.amt) + '</b></div><div class="calc-row total"><span>Masuk saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, n.netDest) + '</b></div><div class="calc-row"><span>Total saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, fxWallets[fxDest]) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, fxWallets[fxSrc]) + '</b></div>';
       successText = destFmt(fxSrc, n.amt) + " \u2192 " + destFmt(fxDest, n.netDest) + " · sisa " + destFmt(fxSrc, fxWallets[fxSrc]);
     }
     refreshMoney(true);
