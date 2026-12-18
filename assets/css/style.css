@@ -53,11 +53,19 @@ a{color:var(--green)}
 
 /* ---------- Phone shell ---------- */
 .phone{
-  width:400px;max-width:100vw;height:min(860px,100dvh);min-height:600px;
-  background:var(--panel);box-shadow:var(--shadow);
-  border:1px solid var(--line);overflow:hidden;position:relative;display:flex;flex-direction:column;
+  width:100%;height:100dvh;
+  background:var(--panel);
+  overflow:hidden;position:relative;display:flex;flex-direction:column;
 }
-@media (min-width:520px){.phone{border-radius:44px;height:min(860px,96dvh)}}
+@media (min-width:520px){
+  body{height:100dvh;overflow:hidden}
+  .phone{
+    width:400px;height:860px;flex:none;
+    border-radius:44px;border:1px solid var(--line);box-shadow:var(--shadow);
+    transform-origin:center center;
+    transform:scale(min(1,tan(atan2(100dvh - 32px,860px)),tan(atan2(100vw - 32px,400px))));
+  }
+}
 .notch{
   position:absolute;top:10px;left:50%;transform:translateX(-50%);
   width:110px;height:24px;border-radius:999px;background:var(--ink);opacity:.92;z-index:60;
