@@ -145,7 +145,7 @@ a{color:var(--green)}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:290px;margin:auto auto 10px;width:100%}
 .key{
   border:none;background:none;color:var(--ink);font-size:25px;font-weight:600;border-radius:50%;
-  height:66px;display:flex;align-items:center;justify-content:center;transition:background .15s ease,transform .1s ease;
+  width:66px;height:66px;aspect-ratio:1;justify-self:center;display:flex;align-items:center;justify-content:center;transition:background .15s ease,transform .1s ease;
 }
 .key:active{background:var(--green-soft);transform:scale(.94)}
 .key.fn{color:var(--ink-2)}
