@@ -19,7 +19,8 @@ var PERSONA = IS_LOCAL ? {
   blockToast: "Blokir akun butuh verifikasi KTP di pusat bantuan.",
   initMainBal: 1800000,
   initThb: 0,
-  initFxSrc: "USD",
+  initFxSrc: "IDR",
+  initFxDest: "USD",
   initTxs: [{ name: "Kiriman bulanan masuk", kantong: "Saldo Utama · Ibu", kid: "main", when: "1 Des", amt: 1800000 }]
 } : {
   title: "SakuKos — Dompet Anak Kos Internasional",
@@ -41,6 +42,7 @@ var PERSONA = IS_LOCAL ? {
   initMainBal: 0,
   initThb: 6100,
   initFxSrc: "THB",
+  initFxDest: "IDR",
   initTxs: []
 };
 
@@ -198,6 +200,7 @@ function goTo(name, back){
   document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("sel", t.getAttribute("data-nav") === tabName); });
   if (name === "detail") renderDetail();
   if (name === "riwayat") renderTxFull();
+  if (name === "exchange") renderFx();
 }
 document.querySelectorAll(".tab").forEach(function(t){
   t.addEventListener("click", function(){ goTo(t.getAttribute("data-nav")); });
@@ -501,7 +504,7 @@ function renderHero(animate){
     $("heroKlabel").textContent = "Saldo Utama";
     $("currentMoney").textContent = rp(mainIdr);
     $("heroSub").textContent = "Di kantong · " + rp(pocketIdr);
-    hideBottom();
+    if (fx.length) showBottom(fx[0], 1); else hideBottom();
     if (mainIdr > 0){
       ctaEl.textContent = "Bagi ke Kantong";
       ctaEl.setAttribute("data-action", "allocate");
@@ -838,13 +841,14 @@ var DEST = {
   AUD: { name: "Dolar Australia",  sym: "A$",  rateIDR: 10600, dec: 2 }
 };
 var fxWallets = { THB: PERSONA.initThb, USD: 0, SGD: 0, MYR: 0, EUR: 0, GBP: 0, JPY: 0, AUD: 0 };
-var fxDest = "IDR";
+var fxDest = PERSONA.initFxDest;
 var fxSrc = PERSONA.initFxSrc;
 var ALL = { THB: { name: "Baht Thailand", sym: "฿", rateIDR: THB_RATE_IDR, dec: 0 } };
 Object.keys(DEST).forEach(function(c){ ALL[c] = DEST[c]; });
-var SRC_CODES = ["THB", "USD", "SGD", "MYR", "EUR", "GBP", "JPY", "AUD"];
+var SRC_CODES = ["IDR", "THB", "USD", "SGD", "MYR", "EUR", "GBP", "JPY", "AUD"];
 var DEST_CODES = ["IDR", "THB", "USD", "SGD", "MYR", "EUR", "GBP", "JPY", "AUD"];
-function srcBal(){ return fxWallets[fxSrc] || 0; }
+function walletBal(code){ return code === "IDR" ? state.mainBal : (fxWallets[code] || 0); }
+function srcBal(){ return walletBal(fxSrc); }
 function roundFx(code, amt){
   var f = Math.pow(10, ALL[code].dec);
   return Math.round(amt * f) / f;
@@ -861,6 +865,7 @@ function thbFmt(amt){ return destFmt("THB", amt); }
 function crossRateText(code){
   var s = ALL[fxSrc], d = ALL[code];
   if (code === "IDR") return "1 " + fxSrc + " = " + rp(s.rateIDR);
+  if (fxSrc === "IDR") return "1 " + code + " = " + rp(d.rateIDR);
   var r = s.rateIDR / d.rateIDR;
   var dec = r >= 100 ? 2 : (r >= 1 ? 3 : 4);
   return "1 " + fxSrc + " = " + d.sym + r.toLocaleString("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -874,7 +879,8 @@ function fxNumbers(){
   var grossDest = roundFx(fxDest, fxDest === "IDR" ? grossIdr : grossIdr / d.rateIDR);
   var netDest = roundFx(fxDest, fxDest === "IDR" ? netIdr : netIdr / d.rateIDR);
   var feeDest = roundFx(fxDest, fxDest === "IDR" ? feeIdr : feeIdr / d.rateIDR);
-  return { src: fxSrc, dest: fxDest, amt: raw, grossIdr: grossIdr, feeIdr: feeIdr, netIdr: netIdr, grossDest: grossDest, netDest: netDest, feeDest: feeDest, bal: srcBal(), over: raw > srcBal() };
+  var same = fxSrc === fxDest;
+  return { src: fxSrc, dest: fxDest, amt: raw, grossIdr: grossIdr, feeIdr: feeIdr, netIdr: netIdr, grossDest: grossDest, netDest: netDest, feeDest: feeDest, bal: srcBal(), over: raw > srcBal(), same: same };
 }
 function hasWallets(){
   return Object.keys(fxWallets).some(function(c){ return c !== "THB" && fxWallets[c] > 0; });
@@ -897,7 +903,7 @@ function renderFx(){
   SRC_CODES.forEach(function(code){
     var o = document.createElement("option");
     o.value = code;
-    o.textContent = code + " · " + destFmt(code, fxWallets[code] || 0);
+    o.textContent = code + " · " + destFmt(code, walletBal(code));
     sSel.appendChild(o);
   });
   sSel.value = fxSrc;
@@ -909,11 +915,12 @@ function renderFx(){
     o.textContent = code + " · " + ALL[code].name;
     dSel.appendChild(o);
   });
+  if (fxDest === fxSrc) fxDest = fxSrc === "IDR" ? (IS_LOCAL ? "USD" : "THB") : "IDR";
   dSel.value = fxDest;
   var balNow = srcBal();
   var balBig = $("fxThbBalBig"); if (balBig) balBig.innerHTML = destFmtHtml(fxSrc, balNow);
   $("fxSym").innerHTML = wrapBaht(escHtml(ALL[fxSrc].sym));
-  $("fxFromTitle").textContent = "Saldo " + fxSrc;
+  $("fxFromTitle").textContent = fxSrc === "IDR" ? "Saldo Utama (IDR)" : "Saldo " + fxSrc;
   updateFxCalc();
   updateFxGate();
 }
@@ -922,22 +929,24 @@ function updateFxCalc(){
   $("calcSrcCode").textContent = fxSrc;
   $("calcDestCode").textContent = fxDest;
   $("calcRate").innerHTML = wrapBaht(escHtml(crossRateText(fxDest)));
-  $("calcFee").innerHTML = fxDest === "IDR" ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + "  (" + escHtml(rp(n.feeIdr)) + ")";
+  $("calcFee").innerHTML = (fxDest === "IDR" || fxSrc === "IDR") ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + "  (" + escHtml(rp(n.feeIdr)) + ")";
   $("calcNetLabel").textContent = fxDest === "IDR" ? "Terima" : "Terima (" + fxDest + ")";
   $("calcNet").innerHTML = destFmtHtml(fxDest, n.netDest);
 }
 $("fxSrcSelect").addEventListener("change", function(){
-  fxSrc = this.value;
-  if (fxDest === fxSrc) fxDest = "IDR";
+  var next = this.value;
+  if (next === fxDest) fxDest = fxSrc !== next ? fxSrc : (next === "IDR" ? (IS_LOCAL ? "USD" : "THB") : "IDR");
+  fxSrc = next;
   $("fxAmountInput").value = "";
   renderFx();
 });
 $("fxDestSelect").addEventListener("change", function(){
+  if (this.value === fxSrc){ toast("Mata uang asal dan tujuan tidak boleh sama."); this.value = fxDest; return; }
   fxDest = this.value;
   renderFx();
 });
 $("fxSwapBtn").addEventListener("click", function(){
-  if (SRC_CODES.indexOf(fxDest) === -1){ toast("Tujuan Rupiah tidak bisa jadi mata uang asal."); return; }
+  if (fxSrc === fxDest) return;
   var oldSrc = fxSrc;
   fxSrc = fxDest; fxDest = oldSrc;
   $("fxAmountInput").value = "";
@@ -951,32 +960,46 @@ $("fxAllBtn").addEventListener("click", function(){
 function updateFxGate(){
   var n = fxNumbers();
   var btn = $("fxConfirm");
-  btn.disabled = !(n.amt > 0 && !n.over && n.netIdr > 0);
-  btn.textContent = srcBal() <= 0 ? "Saldo " + fxSrc + " habis" : (n.over ? "Melebihi saldo " + fxSrc : "Tukar ke " + fxDest);
+  var tooSmall = n.amt > 0 && !n.over && (n.netIdr <= 0 || n.netDest <= 0);
+  btn.disabled = !(n.amt > 0 && !n.over && !n.same && n.netIdr > 0 && n.netDest > 0);
+  if (n.same) btn.textContent = "Asal dan tujuan sama";
+  else if (srcBal() <= 0) btn.textContent = fxSrc === "IDR" ? "Saldo Utama kosong" : "Saldo " + fxSrc + " habis";
+  else if (n.over) btn.textContent = fxSrc === "IDR" ? "Melebihi Saldo Utama" : "Melebihi saldo " + fxSrc;
+  else if (tooSmall) btn.textContent = "Nominal terlalu kecil";
+  else btn.textContent = "Tukar ke " + fxDest;
 }
 $("fxConfirm").addEventListener("click", function(){
   var n = fxNumbers();
-  if (n.amt <= 0 || n.over) return;
-  $("rvFromLabel").textContent = "Dari · " + fxSrc;
-  $("rvFrom").innerHTML = destFmtHtml(fxSrc, n.amt) + " (" + escHtml(fxSrc) + ")";
+  if (n.same){ toast("Mata uang asal dan tujuan tidak boleh sama."); return; }
+  if (n.amt <= 0 || n.over || n.netIdr <= 0 || n.netDest <= 0) return;
+  $("rvFromLabel").textContent = fxSrc === "IDR" ? "Dari · Saldo Utama (IDR)" : "Dari · " + fxSrc;
+  $("rvFrom").innerHTML = fxSrc === "IDR" ? escHtml(rp(n.amt)) : destFmtHtml(fxSrc, n.amt) + " (" + escHtml(fxSrc) + ")";
   $("rvTo").textContent = ALL[fxDest].name + " (" + fxDest + ")";
   $("rvRate").innerHTML = wrapBaht(escHtml(crossRateText(fxDest)));
   var rvGrossEl = $("rvGross"); if (rvGrossEl) rvGrossEl.innerHTML = destFmtHtml(fxDest, n.grossDest);
-  $("rvFee").innerHTML = fxDest === "IDR" ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + " (" + escHtml(rp(n.feeIdr)) + ")";
+  $("rvFee").innerHTML = (fxDest === "IDR" || fxSrc === "IDR") ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + " (" + escHtml(rp(n.feeIdr)) + ")";
   $("rvNet").innerHTML = destFmtHtml(fxDest, n.netDest);
-  $("rvSplit").innerHTML = fxDest === "IDR"
-    ? '<div class="calc-row"><span>Masuk ke</span><b>Saldo Utama</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>'
-    : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + escHtml(fxDest) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>';
+  var destRow = fxDest === "IDR"
+    ? '<div class="calc-row"><span>Masuk ke</span><b>Saldo Utama</b></div>'
+    : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + escHtml(fxDest) + '</b></div>';
+  var remRow = fxSrc === "IDR"
+    ? '<div class="calc-row"><span>Sisa Saldo Utama</span><b>' + escHtml(rp(srcBal() - n.amt)) + '</b></div>'
+    : '<div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>';
+  $("rvSplit").innerHTML = destRow + remRow;
   openSheet("review");
 });
 $("reviewConfirm").addEventListener("click", function(){
   var n = fxNumbers();
-  if (n.amt <= 0 || n.over) return;
+  if (n.same){ toast("Mata uang asal dan tujuan tidak boleh sama."); closeSheet(); return; }
+  if (n.amt <= 0 || n.over || n.netIdr <= 0 || n.netDest <= 0) return;
   var btn = this;
   btn.disabled = true; btn.textContent = "Memproses\u2026";
   setTimeout(function(){
-    fxWallets[fxSrc] = roundFx(fxSrc, fxWallets[fxSrc] - n.amt);
-    state.remittancePending = fxWallets.THB > 0;
+    if (fxSrc === "IDR"){
+      state.mainBal = Math.round(state.mainBal - n.amt);
+    } else {
+      fxWallets[fxSrc] = roundFx(fxSrc, fxWallets[fxSrc] - n.amt);
+    }
     var breakdown = null, successText = "", opts = null;
     if (fxDest === "IDR"){
       state.mainBal += n.netIdr;
@@ -989,15 +1012,29 @@ $("reviewConfirm").addEventListener("click", function(){
         '<div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, fxWallets[fxSrc]) + '</b></div>';
       successText = destFmt(fxSrc, n.amt) + " \u2192 " + rp(n.netIdr) + " masuk Saldo Utama";
       opts = { actionLabel: "Bagi ke Kantong", onAction: function(){ openAllocate(); } };
+    } else if (fxSrc === "IDR"){
+      fxWallets[fxDest] = roundFx(fxDest, (fxWallets[fxDest] || 0) + n.netDest);
+      state.txs.unshift({
+        name: "Tukar Rupiah \u2192 " + fxDest + " (" + destFmt(fxDest, n.netDest) + ")",
+        kantong: "Saldo Utama \u00b7 Biaya " + rp(n.feeIdr),
+        kid: "main",
+        when: "Baru saja",
+        amt: -n.amt
+      });
+      breakdown =
+        '<div class="calc-row"><span>Dari Saldo Utama</span><b>' + rp(n.amt) + '</b></div>' +
+        '<div class="calc-row"><span>Biaya</span><b>' + rp(n.feeIdr) + '</b></div>' +
+        '<div class="calc-row total"><span>Masuk saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, n.netDest) + '</b></div>' +
+        '<div class="calc-row"><span>Total saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, fxWallets[fxDest]) + '</b></div>' +
+        '<div class="calc-row"><span>Sisa Saldo Utama</span><b>' + rp(state.mainBal) + '</b></div>';
+      successText = rp(n.amt) + " \u2192 " + destFmt(fxDest, n.netDest) + " \u00b7 sisa Saldo Utama " + rp(state.mainBal);
     } else {
       fxWallets[fxDest] = roundFx(fxDest, (fxWallets[fxDest] || 0) + n.netDest);
-      pushTx("Tukar " + fxSrc + " \u2192 " + fxDest + " (" + destFmt(fxSrc, n.amt) + ")", "Saldo " + fxDest, null, 0);
-      // Remove the zero-amount placeholder handling: record as info entry without affecting kantong totals.
-      state.txs.shift();
       state.txs.unshift({ name: "Tukar " + fxSrc + " \u2192 " + ALL[fxDest].name, kantong: "Saldo " + fxDest + " \u00b7 " + destFmt(fxDest, n.netDest), kid: null, when: "Baru saja", amt: 0, fxNote: true });
-      breakdown = '<div class="calc-row"><span>Dari ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, n.amt) + '</b></div><div class="calc-row total"><span>Masuk saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, n.netDest) + '</b></div><div class="calc-row"><span>Total saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, fxWallets[fxDest]) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, fxWallets[fxSrc]) + '</b></div>';
+      breakdown = '<div class="calc-row"><span>Dari ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, n.amt) + '</b></div><div class="calc-row"><span>Biaya</span><b>' + rp(n.feeIdr) + '</b></div><div class="calc-row total"><span>Masuk saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, n.netDest) + '</b></div><div class="calc-row"><span>Total saldo ' + escHtml(fxDest) + '</span><b>' + destFmtHtml(fxDest, fxWallets[fxDest]) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, fxWallets[fxSrc]) + '</b></div>';
       successText = destFmt(fxSrc, n.amt) + " \u2192 " + destFmt(fxDest, n.netDest) + " · sisa " + destFmt(fxSrc, fxWallets[fxSrc]);
     }
+    state.remittancePending = fxWallets.THB > 0;
     refreshMoney(true);
     $("fxAmountInput").value = "";
     renderFx();
@@ -2009,6 +2046,7 @@ function refreshMoney(animate){
   renderKantongFull();
   renderTxs();
   renderGoal();
+  renderFx();
   document.querySelectorAll("[data-bal]").forEach(function(el){
     el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
   });
