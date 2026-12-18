@@ -29,7 +29,7 @@
             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
           </div>
           <div class="wordmark">SakuKos</div>
-          <p class="tagline">Valas ke kantong kos.</p>
+          <p class="tagline" id="splashTagline">Valas ke kantong kos.</p>
           <div class="splash-bar"><i></i></div>
           <div class="splash-ver">v2.1</div>
         </section>
@@ -62,7 +62,7 @@
             </div>
           </div>
           <div class="auth-links">
-            <span style="color:var(--ink-3)">Paspor TH</span>
+            <span id="loginBadge" style="color:var(--ink-3)">Paspor TH</span>
             <button id="forgotBtn">Lupa sandi?</button>
           </div>
           <button class="cta" id="loginBtn" style="margin-top:0">Masuk</button>
@@ -77,8 +77,8 @@
         <!-- ======== PIN ======== -->
         <section class="screen" id="scr-pin">
           <div class="pin-head">
-            <div class="avatar">MS</div>
-            <h2>Mas Sau</h2>
+            <div class="avatar" id="pinAvatar">MS</div>
+            <h2 id="pinName">Mas Sau</h2>
             <p>PIN 6 digit</p>
           </div>
           <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -100,9 +100,9 @@
         <!-- ======== BERANDA ======== -->
         <section class="screen" id="scr-home">
           <div class="greet">
-            <div class="avatar">MS</div>
+            <div class="avatar" id="homeAvatar">MS</div>
             <div class="who">
-              <div class="hi">Halo, Mas Sau</div>
+              <div class="hi" id="homeGreet">Halo, Mas Sau</div>
               <div class="acct-id">
                 <span class="acct-num" id="acctIdText">0000 1111 0116</span>
                 <button class="copy-btn" id="copyAcctBtn" type="button" aria-label="Salin ID akun 0000 1111 0116">
@@ -154,7 +154,7 @@
             <div class="monthbar"><i id="monthBarFill" style="width:66%"></i></div>
             <div class="hero-meta">
               <span class="chip" id="chipDay">Hari 1/31</span>
-              <span class="chip"><span class="baht-sym">฿</span>6.100 / bln</span>
+              <span class="chip" id="chipRemittance"><span class="baht-sym">฿</span>6.100 / bln</span>
             </div>
           </div>
 
@@ -339,28 +339,28 @@
           <h2 class="screen-title">Notifikasi</h2>
           <div class="notif-card">
             <span class="n-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>
-            <div style="flex:1"><b>Kiriman Desember masuk</b><span><span class="baht-sym">฿</span>6.100 dari Ayah · 1 Des</span></div>
+            <div style="flex:1"><b>Kiriman Desember masuk</b><span id="notif1Sub"><span class="baht-sym">฿</span>6.100 dari Ayah · 1 Des</span></div>
             <span class="n-dot"></span>
           </div>
           <div class="notif-card">
             <span class="n-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-            <div style="flex:1"><b>Kiriman berikutnya</b><span>1 Januari · Ayah (Bangkok)</span></div>
+            <div style="flex:1"><b>Kiriman berikutnya</b><span id="notif2Sub">1 Januari · Ayah (Bangkok)</span></div>
           </div>
         </section>
 
         <!-- ======== PROFIL ======== -->
         <section class="screen" id="scr-profil">
           <div class="profile-head">
-            <div class="avatar">MS</div>
-            <h2>Mas Sau</h2>
-            <p>Bangkok, TH · Kos Melati, Pekalongan</p>
+            <div class="avatar" id="profileAvatar">MS</div>
+            <h2 id="profileName">Mas Sau</h2>
+            <p id="profileBio">Bangkok, TH · Kos Melati, Pekalongan</p>
           </div>
 
           <div class="set-group">
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>
               <div class="sr-tx"><b>Mata uang</b></div>
-              <span class="sr-val">Multi-valas</span>
+              <span class="sr-val" id="profileCurVal">Multi-valas</span>
             </div>
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>

@@ -1,3 +1,49 @@
+/* ================= MODE & PERSONA ================= */
+var IS_LOCAL = (new URLSearchParams(window.location.search).get("mode") || "").toLowerCase() === "lokal";
+var PERSONA = IS_LOCAL ? {
+  title: "SakuKos — Dompet Anak Kos",
+  tagline: "Bagi uang kos tanpa bingung.",
+  name: "Raka",
+  initials: "RK",
+  email: "raka@mail.com",
+  badge: "Mahasiswa ID",
+  bio: "Bandung, ID · Kos Melati, Pekalongan",
+  currencyLabel: "Rupiah (IDR)",
+  chipRemittance: "Rp1.800.000 / bln",
+  notif1: "Rp1.800.000 dari Ibu · 1 Des",
+  notif2: "1 Januari · Ibu (Bandung)",
+  goalPlaceholder: "cth. Beli laptop",
+  splitPlaceholder: "cth. Budi, Nisa",
+  registerToast: "Daftar memakai verifikasi KTP & KTM.",
+  helpToast: "Pusat bantuan SakuKos.",
+  blockToast: "Blokir akun butuh verifikasi KTP di pusat bantuan.",
+  initMainBal: 1800000,
+  initThb: 0,
+  initFxSrc: "USD",
+  initTxs: [{ name: "Kiriman bulanan masuk", kantong: "Saldo Utama · Ibu", kid: "main", when: "1 Des", amt: 1800000 }]
+} : {
+  title: "SakuKos — Dompet Anak Kos Internasional",
+  tagline: "Valas ke kantong kos.",
+  name: "Mas Sau",
+  initials: "MS",
+  email: "mas.sau@mail.com",
+  badge: "Paspor TH",
+  bio: "Bangkok, TH · Kos Melati, Pekalongan",
+  currencyLabel: "Multi-valas",
+  chipRemittance: '<span class="baht-sym">฿</span>6.100 / bln',
+  notif1: '<span class="baht-sym">฿</span>6.100 dari Ayah · 1 Des',
+  notif2: "1 Januari · Ayah (Bangkok)",
+  goalPlaceholder: "cth. Pulang ke Bangkok",
+  splitPlaceholder: "cth. Mei Lin, Somchai",
+  registerToast: "Daftar memakai verifikasi paspor & KITAS.",
+  helpToast: "Pusat bantuan dwibahasa ID / EN.",
+  blockToast: "Blokir akun butuh verifikasi paspor di pusat bantuan.",
+  initMainBal: 0,
+  initThb: 6100,
+  initFxSrc: "THB",
+  initTxs: []
+};
+
 /* ================= STATE ================= */
 var FEE = 5000;
 var KANTONG = [
@@ -15,7 +61,7 @@ var KANTONG = [
 var state = {
   day: 1,
   cycle: 31,
-  mainBal: 0,
+  mainBal: PERSONA.initMainBal,
   kosLocked: true,
   qrisPick: "main",
   qrisMerchant: "",
@@ -30,8 +76,8 @@ var state = {
   activeGoalId: null,
   detailId: "makan",
   txFilter: "all",
-  remittancePending: true,
-  txs: [],
+  remittancePending: PERSONA.initThb > 0,
+  txs: PERSONA.initTxs.slice(),
   splits: []
 };
 
@@ -245,8 +291,8 @@ $("loginBtn").addEventListener("click", function(){
     goTo("pin");
   }, 650);
 });
-$("forgotBtn").addEventListener("click", function(){ toast("Tautan atur ulang kata sandi dikirim ke mas.sau@mail.com."); });
-$("registerBtn").addEventListener("click", function(){ toast("Daftar memakai verifikasi paspor & KITAS."); });
+$("forgotBtn").addEventListener("click", function(){ toast("Tautan atur ulang kata sandi dikirim ke " + PERSONA.email + "."); });
+$("registerBtn").addEventListener("click", function(){ toast(PERSONA.registerToast); });
 $("bioLoginBtn").addEventListener("click", function(){
   openBio("login");
 });
@@ -261,7 +307,7 @@ function renderPin(){
 function enterApp(){
   $("phone").classList.add("logged-in");
   goTo("home");
-  toast("Selamat datang, Mas Sau.");
+  toast("Selamat datang, " + PERSONA.name + ".");
 }
 
 /* ================= BIOMETRIK: TAHAN JEMPOL ================= */
@@ -390,7 +436,7 @@ $("logoutBtn").addEventListener("click", function(){
   $("phone").classList.remove("logged-in");
   closeSheet();
   goTo("login", true);
-  toast("Sampai jumpa, Mas Sau.");
+  toast("Sampai jumpa, " + PERSONA.name + ".");
 });
 
 /* ================= RENDER: BERANDA ================= */
@@ -449,7 +495,19 @@ function renderHero(animate){
     divEl.style.display = "none";
     bottomEl.style.display = "none";
   }
-  if (idr > 0){
+  if (IS_LOCAL){
+    $("heroKlabel").textContent = "Saldo Utama";
+    $("currentMoney").textContent = rp(mainIdr);
+    $("heroSub").textContent = "Di kantong · " + rp(pocketIdr);
+    hideBottom();
+    if (mainIdr > 0){
+      ctaEl.textContent = "Bagi ke Kantong";
+      ctaEl.setAttribute("data-action", "allocate");
+    } else {
+      ctaEl.textContent = "Top Up";
+      ctaEl.setAttribute("data-action", "topup");
+    }
+  } else if (idr > 0){
     $("heroKlabel").textContent = "Saldo Utama";
     $("currentMoney").textContent = rp(mainIdr);
     $("heroSub").textContent = "Di kantong · " + rp(pocketIdr);
@@ -758,9 +816,9 @@ var DEST = {
   JPY: { name: "Yen Jepang",       sym: "\u00a5",   rateIDR: 105,   dec: 0 },
   AUD: { name: "Dolar Australia",  sym: "A$",  rateIDR: 10600, dec: 2 }
 };
-var fxWallets = { THB: 6100, USD: 0, SGD: 0, MYR: 0, EUR: 0, GBP: 0, JPY: 0, AUD: 0 };
+var fxWallets = { THB: PERSONA.initThb, USD: 0, SGD: 0, MYR: 0, EUR: 0, GBP: 0, JPY: 0, AUD: 0 };
 var fxDest = "IDR";
-var fxSrc = "THB";
+var fxSrc = PERSONA.initFxSrc;
 var ALL = { THB: { name: "Baht Thailand", sym: "฿", rateIDR: THB_RATE_IDR, dec: 0 } };
 Object.keys(DEST).forEach(function(c){ ALL[c] = DEST[c]; });
 var SRC_CODES = ["THB", "USD", "SGD", "MYR", "EUR", "GBP", "JPY", "AUD"];
@@ -1807,15 +1865,43 @@ $("langBtn").addEventListener("click", function(){
   el.textContent = en ? "English" : "Indonesia";
   toast(en ? "Language: English." : "Bahasa: Indonesia.");
 });
-$("helpBtn").addEventListener("click", function(){ toast("Pusat bantuan dwibahasa ID / EN."); });
-$("blockBtn").addEventListener("click", function(){ toast("Blokir akun butuh verifikasi paspor di pusat bantuan."); });
+$("helpBtn").addEventListener("click", function(){ toast(PERSONA.helpToast); });
+$("blockBtn").addEventListener("click", function(){ toast(PERSONA.blockToast); });
 function tickClock(){
   var d = new Date();
   $("clock").textContent = String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0");
 }
 tickClock(); setInterval(tickClock, 30000);
 
+function applyPersona(){
+  document.title = PERSONA.title;
+  $("splashTagline").textContent = PERSONA.tagline;
+  $("loginId").value = PERSONA.email;
+  $("loginBadge").textContent = PERSONA.badge;
+  $("pinAvatar").textContent = PERSONA.initials;
+  $("pinName").textContent = PERSONA.name;
+  $("homeAvatar").textContent = PERSONA.initials;
+  $("homeGreet").textContent = "Halo, " + PERSONA.name;
+  $("chipRemittance").innerHTML = PERSONA.chipRemittance;
+  $("goalNameInput").placeholder = PERSONA.goalPlaceholder;
+  $("spPeopleNames").placeholder = PERSONA.splitPlaceholder;
+  $("notif1Sub").innerHTML = PERSONA.notif1;
+  $("notif2Sub").textContent = PERSONA.notif2;
+  $("profileAvatar").textContent = PERSONA.initials;
+  $("profileName").textContent = PERSONA.name;
+  $("profileBio").textContent = PERSONA.bio;
+  $("profileCurVal").textContent = PERSONA.currencyLabel;
+  if (IS_LOCAL){
+    $("heroBottomLabel").textContent = "";
+    $("heroBottomAmt").textContent = "";
+    $("rvFromLabel").textContent = "Dari · USD";
+    $("rvFrom").textContent = "$0,00";
+    $("rvRate").textContent = "1 USD = Rp16.200";
+  }
+}
+
 /* ================= INIT ================= */
+applyPersona();
 bindGoto();
 renderKantongGrid();
 renderHero(false);
