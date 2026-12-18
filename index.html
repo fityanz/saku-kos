@@ -500,39 +500,58 @@
 
         <div class="sheet-view" id="view-topup">
           <h3>Top Up</h3>
-          <input type="number" id="topupAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" />
-          <label class="flabel">Kantong tujuan</label>
-          <div class="pick-row" id="topupPicks"></div>
-          <label class="flabel">Metode</label>
-          <div class="pick-row" id="topupMethods"></div>
-          <div class="pick-row" id="topupProviders"></div>
-          <div class="calc-card" style="margin-top:10px">
+          <div class="tu-amount-box">
+            <label for="topupAmount" class="tu-amount-label">Nominal</label>
+            <div class="tu-amount-line">
+              <span class="tu-cur" aria-hidden="true">Rp</span>
+              <input type="number" id="topupAmount" placeholder="0" min="10000" step="1000" inputmode="numeric" enterkeyhint="done" aria-describedby="tuMetaLine topupWarn" />
+            </div>
+            <div class="tu-presets" id="topupPresets" aria-label="Pilih cepat nominal">
+              <button type="button" class="tu-preset" data-tu-amt="50000" aria-label="Rp50.000">50 rb</button>
+              <button type="button" class="tu-preset" data-tu-amt="100000" aria-label="Rp100.000">100 rb</button>
+              <button type="button" class="tu-preset" data-tu-amt="250000" aria-label="Rp250.000">250 rb</button>
+              <button type="button" class="tu-preset" data-tu-amt="500000" aria-label="Rp500.000">500 rb</button>
+            </div>
+          </div>
+
+          <label class="flabel" id="tuKantongLabel">Kantong tujuan</label>
+          <div class="pick-row" id="topupPicks" role="radiogroup" aria-labelledby="tuKantongLabel"></div>
+
+          <label class="flabel" id="tuMethodLabel">Metode pembayaran</label>
+          <div class="tu-method-list" id="topupMethods" role="radiogroup" aria-labelledby="tuMethodLabel"></div>
+
+          <div class="calc-card tu-summary">
+            <div class="calc-row"><span>Kantong tujuan</span><b id="tuSumKantong">Kantong Makan</b></div>
             <div class="calc-row"><span>Nominal</span><b id="tuSumNominal">Rp0</b></div>
-            <div class="calc-row"><span>Biaya</span><b id="tuSumFee">Rp0</b></div>
+            <div class="calc-row"><span id="tuSumFeeLabel">Biaya</span><b id="tuSumFee">Rp1.000</b></div>
             <div class="calc-row total"><span>Total bayar</span><b id="tuSumTotal">Rp0</b></div>
           </div>
-          <div class="warn" id="topupWarn"></div>
-          <button class="cta" id="topupNext">Buat Kode Bayar</button>
-          <button class="cta ghost" data-close-sheet>Batal</button>
+          <p class="tu-meta-line" id="tuMetaLine">Biaya Rp1.000 · Total Rp0 · Saldo masuk setelah konfirmasi</p>
+          <div class="warn" id="topupWarn" role="alert"></div>
+          <button class="cta" id="topupNext" type="button">Buat Kode Bayar</button>
+          <button class="cta ghost" type="button" data-close-sheet>Batal</button>
         </div>
 
         <div class="sheet-view" id="view-topup-pay">
-          <h3 id="tpMethodLine">Virtual Account · BCA</h3>
-          <div id="tpCodeWrap" style="margin-top:14px"><div class="pay-code" id="tpCode">—</div></div>
-          <div class="calc-card" style="margin-top:14px">
-            <div class="calc-row"><span>Ke</span><b id="tpKantong">—</b></div>
+          <div class="tu-pay-head">
+            <h3 id="tpMethodLine">Virtual Account · BCA</h3>
+            <span class="tu-wait-badge">Menunggu konfirmasi</span>
+          </div>
+          <div id="tpCodeWrap" class="tu-code-wrap"></div>
+          <div class="calc-card tu-summary">
+            <div class="calc-row"><span>Kantong tujuan</span><b id="tpKantong">—</b></div>
             <div class="calc-row"><span>Nominal</span><b id="tpNominal">Rp0</b></div>
-            <div class="calc-row"><span>Biaya</span><b id="tpFee">Rp0</b></div>
+            <div class="calc-row"><span id="tpFeeLabel">Biaya</span><b id="tpFee">Rp0</b></div>
             <div class="calc-row total"><span>Total bayar</span><b id="tpTotal">Rp0</b></div>
           </div>
-          <p class="exp-line">Berlaku <b id="tpCountdown">15:00</b></p>
-          <button class="cta" id="tpPaidBtn">Saya Sudah Bayar</button>
-          <button class="cta ghost" id="tpBackBtn">Ganti Metode</button>
+          <p class="exp-line">Selesaikan dalam <b id="tpCountdown">15:00</b></p>
+          <button class="cta" id="tpPaidBtn" type="button">Saya Sudah Bayar</button>
+          <button class="cta ghost" id="tpBackBtn" type="button">Ganti Metode</button>
         </div>
 
         <div class="sheet-view" id="view-topup-check">
           <div class="success-view">
-            <div class="spinner"></div>
+            <div class="spinner" role="progressbar" aria-label="Memeriksa pembayaran"></div>
             <h3>Memeriksa pembayaran…</h3>
             <p><span id="tpCheckMethod">bank</span></p>
           </div>
