@@ -80,7 +80,8 @@ var state = {
   txFilter: "all",
   remittancePending: PERSONA.initThb > 0,
   txs: PERSONA.initTxs.slice(),
-  splits: []
+  splits: [],
+  splitCategory: "Kuliah"
 };
 
 /* ================= HELPERS ================= */
@@ -218,6 +219,7 @@ function bindGoto(){
 }
 
 /* ================= SHEET SYSTEM ================= */
+var pickerTriggerEl = null;
 function openSheet(view){
   document.querySelectorAll(".sheet-view").forEach(function(v){ v.classList.remove("show"); });
   var el = $("view-" + view);
@@ -229,8 +231,44 @@ function closeSheet(){
   stopTopupTimer();
   topupSession = null;
   templateReturnToAlloc = false;
+  var trig = pickerTriggerEl;
+  pickerTriggerEl = null;
+  if (trig){ trig.setAttribute("aria-expanded", "false"); }
   $("sheetVeil").classList.remove("open");
   $("sheet").classList.remove("open");
+  if (trig){ try { trig.focus(); } catch (e) {} }
+}
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape" && $("sheet").classList.contains("open")) closeSheet();
+});
+function openPickerSheet(opts){
+  $("pickerTitle").textContent = opts.title || "Pilih";
+  var list = $("pickerList");
+  list.innerHTML = "";
+  opts.items.forEach(function(item){
+    var isSel = item.value === opts.selected;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sk-picker-opt" + (isSel ? " sel" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", isSel ? "true" : "false");
+    btn.setAttribute("data-pick-val", item.value);
+    btn.innerHTML =
+      (item.symHtml ? '<span class="skp-ic" aria-hidden="true">' + item.symHtml + "</span>" : "") +
+      '<span class="skp-tx"><b>' + escHtml(item.label) + "</b>" +
+      (item.sub ? "<span>" + escHtml(item.sub) + "</span>" : "") + "</span>" +
+      (item.rightHtml ? '<span class="skp-bal">' + item.rightHtml + "</span>" : "") +
+      '<span class="tu-m-radio" aria-hidden="true">' + (isSel ? TOPUP_CHECK_SVG : "") + "</span>";
+    btn.addEventListener("click", function(){
+      closeSheet();
+      if (opts.onSelect) opts.onSelect(item.value);
+    });
+    list.appendChild(btn);
+  });
+  pickerTriggerEl = opts.trigger || null;
+  if (pickerTriggerEl) pickerTriggerEl.setAttribute("aria-expanded", "true");
+  openSheet("picker");
+  $("sheet").scrollTop = 0;
 }
 var successActionCb = null;
 function openSuccess(title, text, breakdownHtml, opts){
@@ -899,30 +937,50 @@ function renderHomeWallets(){
 }
 function renderFxWallets(){ /* saldo valas kini tampil di hero Beranda, tidak diulang di Tukar */ }
 function renderFx(){
-  var sSel = $("fxSrcSelect"); sSel.innerHTML = "";
-  SRC_CODES.forEach(function(code){
-    var o = document.createElement("option");
-    o.value = code;
-    o.textContent = code + " · " + destFmt(code, walletBal(code));
-    sSel.appendChild(o);
-  });
-  sSel.value = fxSrc;
-  var dSel = $("fxDestSelect"); dSel.innerHTML = "";
-  DEST_CODES.forEach(function(code){
-    if (code === fxSrc) return;
-    var o = document.createElement("option");
-    o.value = code;
-    o.textContent = code + " · " + ALL[code].name;
-    dSel.appendChild(o);
-  });
   if (fxDest === fxSrc) fxDest = fxSrc === "IDR" ? (IS_LOCAL ? "USD" : "THB") : "IDR";
-  dSel.value = fxDest;
+  var sMeta = ALL[fxSrc], dMeta = ALL[fxDest];
+  $("fxSrcSym").innerHTML = wrapBaht(escHtml(sMeta.sym));
+  $("fxSrcCode").textContent = fxSrc;
+  $("fxSrcSub").textContent = sMeta.name;
+  $("fxDestSym").innerHTML = wrapBaht(escHtml(dMeta.sym));
+  $("fxDestCode").textContent = fxDest;
+  $("fxDestSub").textContent = dMeta.name;
   var balNow = srcBal();
   var balBig = $("fxThbBalBig"); if (balBig) balBig.innerHTML = destFmtHtml(fxSrc, balNow);
-  $("fxSym").innerHTML = wrapBaht(escHtml(ALL[fxSrc].sym));
+  $("fxSym").innerHTML = wrapBaht(escHtml(sMeta.sym));
   $("fxFromTitle").textContent = fxSrc === "IDR" ? "Saldo Utama (IDR)" : "Saldo " + fxSrc;
   updateFxCalc();
   updateFxGate();
+}
+function openFxPicker(side){
+  var isSrc = side === "src";
+  var codes = isSrc ? SRC_CODES : DEST_CODES.filter(function(c){ return c !== fxSrc; });
+  openPickerSheet({
+    title: isSrc ? "Mata Uang Asal" : "Mata Uang Tujuan",
+    selected: isSrc ? fxSrc : fxDest,
+    trigger: $(isSrc ? "fxSrcBtn" : "fxDestBtn"),
+    items: codes.map(function(code){
+      var meta = ALL[code];
+      return {
+        value: code,
+        symHtml: wrapBaht(escHtml(meta.sym)),
+        label: code,
+        sub: meta.name,
+        rightHtml: isSrc ? destFmtHtml(code, walletBal(code)) : ""
+      };
+    }),
+    onSelect: function(code){
+      if (isSrc){
+        if (code === fxDest) fxDest = fxSrc !== code ? fxSrc : (code === "IDR" ? (IS_LOCAL ? "USD" : "THB") : "IDR");
+        fxSrc = code;
+        $("fxAmountInput").value = "";
+      } else {
+        if (code === fxSrc){ toast("Mata uang asal dan tujuan tidak boleh sama."); return; }
+        fxDest = code;
+      }
+      renderFx();
+    }
+  });
 }
 function updateFxCalc(){
   var n = fxNumbers();
@@ -933,18 +991,8 @@ function updateFxCalc(){
   $("calcNetLabel").textContent = fxDest === "IDR" ? "Terima" : "Terima (" + fxDest + ")";
   $("calcNet").innerHTML = destFmtHtml(fxDest, n.netDest);
 }
-$("fxSrcSelect").addEventListener("change", function(){
-  var next = this.value;
-  if (next === fxDest) fxDest = fxSrc !== next ? fxSrc : (next === "IDR" ? (IS_LOCAL ? "USD" : "THB") : "IDR");
-  fxSrc = next;
-  $("fxAmountInput").value = "";
-  renderFx();
-});
-$("fxDestSelect").addEventListener("change", function(){
-  if (this.value === fxSrc){ toast("Mata uang asal dan tujuan tidak boleh sama."); this.value = fxDest; return; }
-  fxDest = this.value;
-  renderFx();
-});
+$("fxSrcBtn").addEventListener("click", function(){ openFxPicker("src"); });
+$("fxDestBtn").addEventListener("click", function(){ openFxPicker("dest"); });
 $("fxSwapBtn").addEventListener("click", function(){
   if (fxSrc === fxDest) return;
   var oldSrc = fxSrc;
@@ -1133,9 +1181,23 @@ $("spCancel").addEventListener("click", function(){
   closeSplitForm();
   $("scr-patungan").scrollTo({ top: 0, behavior: "smooth" });
 });
+var SPLIT_CATEGORIES = ["Kuliah", "Makan", "Transport", "Jajan", "Kos", "Lainnya"];
+function setSplitCategory(cat){
+  state.splitCategory = SPLIT_CATEGORIES.indexOf(cat) !== -1 ? cat : SPLIT_CATEGORIES[0];
+  var v = $("spJenisVal"); if (v) v.textContent = state.splitCategory;
+}
+$("spJenisBtn").addEventListener("click", function(){
+  openPickerSheet({
+    title: "Kategori Patungan",
+    selected: state.splitCategory,
+    trigger: $("spJenisBtn"),
+    items: SPLIT_CATEGORIES.map(function(cat){ return { value: cat, label: cat }; }),
+    onSelect: setSplitCategory
+  });
+});
 $("spCreate").addEventListener("click", function(){
   var title = $("spTitle").value.trim();
-  var jenis = $("spJenis").value;
+  var jenis = state.splitCategory;
   var total = parseFloat($("spTotal").value) || 0;
   var names = parseParticipantNames();
   if (!title){ toast("Isi dulu patungan ini untuk apa."); $("spTitle").focus(); return; }
@@ -1146,7 +1208,7 @@ $("spCreate").addEventListener("click", function(){
     members.push({ name: n, color: MEMBER_COLORS[i % MEMBER_COLORS.length], paid: false });
   });
   state.splits.unshift({ title: title, jenis: jenis, meta: "Baru saja", total: total, members: members });
-  $("spTitle").value = ""; $("spTotal").value = ""; $("spPeopleNames").value = ""; $("spJenis").selectedIndex = 0;
+  $("spTitle").value = ""; $("spTotal").value = ""; $("spPeopleNames").value = ""; setSplitCategory("Kuliah");
   updatePerPerson();
   closeSplitForm();
   renderSplits();
