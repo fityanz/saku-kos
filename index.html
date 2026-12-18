@@ -29,9 +29,9 @@
             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
           </div>
           <div class="wordmark">SakuKos</div>
-          <p class="tagline">Kiriman valas, terbagi ke kantong kos.</p>
+          <p class="tagline">Valas ke kantong kos.</p>
           <div class="splash-bar"><i></i></div>
-          <div class="splash-ver">SAKUKOS · VERSI 2.1</div>
+          <div class="splash-ver">v2.1</div>
         </section>
 
         <!-- ======== LOGIN ======== -->
@@ -43,11 +43,11 @@
               </span>
               <span class="wordmark">SakuKos</span>
             </div>
-            <h2>Selamat datang kembali</h2>
+            <h2>Masuk</h2>
           </div>
 
           <div class="field">
-            <label for="loginId">Email atau nomor HP</label>
+            <label for="loginId">Email / No. HP</label>
             <div class="input-wrap">
               <input type="text" id="loginId" value="mas.sau@mail.com" autocomplete="username" />
             </div>
@@ -62,24 +62,24 @@
             </div>
           </div>
           <div class="auth-links">
-            <span style="color:var(--ink-3)">Akun terverifikasi · paspor TH</span>
-            <button id="forgotBtn">Lupa kata sandi?</button>
+            <span style="color:var(--ink-3)">Paspor TH</span>
+            <button id="forgotBtn">Lupa sandi?</button>
           </div>
           <button class="cta" id="loginBtn" style="margin-top:0">Masuk</button>
           <button class="bio-btn" id="bioLoginBtn">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.4.6 4.6 1.6 6.4"/><path d="M15 14c0 2.4-.6 4.6-1.6 6.4"/><path d="M12 8a6 6 0 0 1 6 6c0 2-.3 3.9-.9 5.6"/><path d="M6.1 19.6A16 16 0 0 1 5 14a7 7 0 0 1 1.4-4.2"/></svg>
-            Masuk dengan sidik jari
+            Sidik jari
           </button>
-          <div class="demo-hint">Akun demo: ketuk <b>Masuk</b>, PIN 6 digit apa pun.</div>
-          <div class="auth-foot">Belum punya akun? <button id="registerBtn">Daftar dengan paspor</button></div>
+          <div class="demo-hint">Demo: ketuk <b>Masuk</b> · PIN bebas 6 digit</div>
+          <div class="auth-foot">Belum punya akun? <button id="registerBtn">Daftar</button></div>
         </section>
 
         <!-- ======== PIN ======== -->
         <section class="screen" id="scr-pin">
           <div class="pin-head">
             <div class="avatar">MS</div>
-            <h2>Halo lagi, Mas Sau</h2>
-            <p>Masukkan PIN 6 digit</p>
+            <h2>Mas Sau</h2>
+            <p>PIN 6 digit</p>
           </div>
           <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div class="keypad" id="keypad">
@@ -117,13 +117,13 @@
           </div>
 
           <div class="hero-card" id="heroCard">
-            <div class="klabel" id="heroKlabel">Kiriman 1 Des · masih dalam Baht Thailand</div>
+            <div class="klabel" id="heroKlabel">Kiriman 1 Des · THB</div>
             <div class="big" id="currentMoney">฿6.100</div>
             <div class="bigsub" id="heroSub">Dari Ayah · Bangkok</div>
             <div class="hero-divider" id="heroDivider" style="display:none"></div>
             <div class="hero-bottom" id="heroBottom" style="display:none">
               <div>
-                <span class="fb-label" id="heroBottomLabel">Sisa Baht Thailand · THB</span>
+                <span class="fb-label" id="heroBottomLabel">Sisa THB</span>
                 <span class="fb-amt" id="heroBottomAmt">฿0</span>
               </div>
               <div class="fb-rate" id="heroBottomRate"></div>
@@ -132,11 +132,11 @@
             <div class="hero-actions">
               <button class="hero-act" id="heroTopupBtn" type="button">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
-                Top Up / Transfer
+                Top Up
               </button>
               <button class="hero-act" id="heroQrisBtn" type="button">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>
-                Scan QRIS
+                QRIS
               </button>
             </div>
           </div>
@@ -146,15 +146,15 @@
           <div class="safe-card" id="safeCard" style="display:none">
             <div class="safe-row">
               <div class="ss-amt">
-                <span>Aman per hari</span>
+                <span>Aman / hari</span>
                 <b id="safePerDay">Rp0</b>
               </div>
-              <p>Di luar Kos ÷ <b id="safeDaysLabel">31 hari</b></p>
+              <p>Non-Kos ÷ <b id="safeDaysLabel">31 hr</b></p>
             </div>
             <div class="monthbar"><i id="monthBarFill" style="width:66%"></i></div>
             <div class="hero-meta">
-              <span class="chip" id="chipDay">Hari ke-1 dari 31</span>
-              <span class="chip">Kiriman: ฿6.100 / bulan</span>
+              <span class="chip" id="chipDay">Hari 1/31</span>
+              <span class="chip">฿6.100 / bln</span>
             </div>
           </div>
 
@@ -162,22 +162,22 @@
           <div class="hemat-banner" id="hematBanner">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#cf4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
             <div class="hb-tx">
-              <b>Mode Hemat aktif</b>
-              <span id="hematText">Sisa aman per hari di bawah Rp50.000.</span>
+              <b>Mode Hemat</b>
+              <span id="hematText">Sisa aman di bawah Rp50.000/hr.</span>
             </div>
           </div>
 
           <div class="sec-head" style="margin-bottom:4px">
-            <h2>Kantongku</h2>
-            <button data-goto="kantong">Lihat semua</button>
+            <h2>Kantong</h2>
+            <button data-goto="kantong">Semua</button>
           </div>
           <div class="kantong-grid" id="kantongGrid"></div>
 
           <div id="homeGoalWrap"></div>
 
           <div class="sec-head">
-            <h2>Aktivitas terakhir</h2>
-            <button data-goto="riwayat">Lihat semua</button>
+            <h2>Aktivitas</h2>
+            <button data-goto="riwayat">Semua</button>
           </div>
           <div class="tx-list" id="txList"></div>
         </section>
@@ -195,7 +195,7 @@
           <div class="from-card">
             <div class="f-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0c5b40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></div>
             <div style="flex:1;min-width:0">
-              <b id="fxFromTitle">Saldo Baht Thailand (THB)</b>
+              <b id="fxFromTitle">Saldo THB</b>
             </div>
             <div style="text-align:right;flex:none">
               <b id="fxThbBalBig" style="font-size:17px;font-variant-numeric:tabular-nums">฿6.100</b>
@@ -222,45 +222,46 @@
               <input type="number" id="fxAmountInput" min="0" inputmode="decimal" placeholder="0" aria-label="Nominal yang ditukar" />
             </div>
             <div style="display:flex;justify-content:flex-end;margin-top:9px">
-              <button id="fxAllBtn" style="border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:5px 13px;font-weight:700;font-size:12px;color:var(--green);min-height:32px;flex:none">Tukar semua</button>
+              <button id="fxAllBtn" style="border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:5px 13px;font-weight:700;font-size:12px;color:var(--green);min-height:32px;flex:none">Semua</button>
             </div>
           </div>
 
           <div class="calc-card" style="margin-top:0">
             <div class="calc-row"><span>Kurs <span id="calcSrcCode">THB</span> → <span id="calcDestCode">IDR</span></span><b id="calcRate">1 THB = Rp538</b></div>
             <div class="calc-row"><span>Biaya</span><b id="calcFee">Rp5.000</b></div>
-            <div class="calc-row total"><span id="calcNetLabel">Kamu terima</span><b id="calcNet">Rp3.276.800</b></div>
+            <div class="calc-row total"><span id="calcNetLabel">Terima</span><b id="calcNet">Rp3.276.800</b></div>
           </div>
 
           <div id="fxSplitSection">
-            <div class="sec-head" style="margin-top:18px"><h2>Bagi ke kantong</h2><span id="splitTotal" style="font-size:13px;font-weight:800;color:var(--green)">100%</span></div>
+            <div class="sec-head" style="margin-top:18px"><h2>Bagi kantong</h2><span id="splitTotal" style="font-size:13px;font-weight:800;color:var(--green)">100%</span></div>
             <div class="split-preview" id="splitPreview"></div>
           </div>
 
-          <button class="cta" id="fxConfirm">Periksa &amp; Tukar</button>
+          <button class="cta" id="fxConfirm">Tukar ke IDR</button>
         </section>
 
         <!-- ======== KANTONG ======== -->
         <section class="screen" id="scr-kantong">
-          <h2 class="screen-title">Semua kantong</h2>
+          <h2 class="screen-title">Kantong</h2>
           <div class="template-note">
-            Template: <b id="templateSummary">Kos 30% · Makan 40% · Transport 10% · Tugas &amp; Print 8% · Jajan 12%</b> · <button id="editTemplateBtn">Ubah</button>
+            <span>Bagi otomatis · <b id="templateSummary">30/40/10/8/12</b></span>
+            <button id="editTemplateBtn">Ubah</button>
           </div>
           <div id="kantongFullList"></div>
 
-          <div class="sec-head"><h2>Target tabungan</h2></div>
+          <div class="sec-head"><h2>Tabungan</h2></div>
           <div id="goalList"></div>
           <button class="cta sp-new-btn" id="goalNewBtn" type="button">
-            <span aria-hidden="true" style="font-size:17px;line-height:1;margin-right:6px">+</span>Buat Target Baru
+            <span aria-hidden="true" style="font-size:17px;line-height:1;margin-right:6px">+</span>Target Baru
           </button>
           <div class="form-card" id="goalFormCard" aria-hidden="true">
             <label for="goalNameInput">Nama target</label>
-            <input type="text" id="goalNameInput" placeholder="cth. Pulang ke Bangkok, Beli laptop" />
-            <label for="goalTargetInput">Jumlah target (Rp)</label>
-            <input type="number" id="goalTargetInput" placeholder="cth. 3000000" min="0" inputmode="numeric" />
+            <input type="text" id="goalNameInput" placeholder="cth. Pulang ke Bangkok" />
+            <label for="goalTargetInput">Target (Rp)</label>
+            <input type="number" id="goalTargetInput" placeholder="3000000" min="0" inputmode="numeric" />
             <label for="goalNoteInput">Catatan</label>
-            <input type="text" id="goalNoteInput" placeholder="cth. Tiket pesawat · Des 2026" />
-            <button class="cta" id="goalCreateBtn" type="button" style="margin-top:16px">Buat Target</button>
+            <input type="text" id="goalNoteInput" placeholder="Opsional" />
+            <button class="cta" id="goalCreateBtn" type="button" style="margin-top:16px">Simpan Target</button>
             <button class="cta ghost" id="goalCancelBtn" type="button">Batal</button>
           </div>
         </section>
@@ -269,11 +270,11 @@
         <section class="screen" id="scr-detail">
           <button class="back-btn" data-goto="kantong">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            Semua kantong
+            Kantong
           </button>
           <div class="detail-hero" id="detailHero"></div>
           <div id="detailLock"></div>
-          <div class="sec-head"><h2>Riwayat kantong ini</h2></div>
+          <div class="sec-head"><h2>Riwayat</h2></div>
           <div class="tx-list" id="detailTxList"></div>
         </section>
 
@@ -283,13 +284,13 @@
           <div id="splitList"></div>
 
           <button class="cta sp-new-btn" id="spNewBtn">
-            <span aria-hidden="true" style="font-size:17px;line-height:1;margin-right:6px">+</span>Buat Patungan Baru
+            <span aria-hidden="true" style="font-size:17px;line-height:1;margin-right:6px">+</span>Patungan Baru
           </button>
 
           <div class="form-card" id="spFormCard" aria-hidden="true">
-            <label for="spTitle">Untuk apa?</label>
-            <input type="text" id="spTitle" placeholder="cth. Cetak tugas, Beli es teh" />
-            <label for="spJenis">Jenis patungan</label>
+            <label for="spTitle">Nama patungan</label>
+            <input type="text" id="spTitle" placeholder="cth. Cetak tugas" />
+            <label for="spJenis">Kategori</label>
             <select id="spJenis">
               <option value="Kuliah">Kuliah</option>
               <option value="Makan">Makan</option>
@@ -298,13 +299,13 @@
               <option value="Kos">Kos</option>
               <option value="Lainnya">Lainnya</option>
             </select>
-            <label for="spTotal">Total tagihan (Rp)</label>
-            <input type="number" id="spTotal" placeholder="cth. 78000" min="0" inputmode="numeric" />
-            <label for="spPeopleNames">Siapa saja yang ikut?</label>
+            <label for="spTotal">Total (Rp)</label>
+            <input type="number" id="spTotal" placeholder="78000" min="0" inputmode="numeric" />
+            <label for="spPeopleNames">Peserta</label>
             <input type="text" id="spPeopleNames" placeholder="cth. Mei Lin, Somchai" autocomplete="off" />
-            <div class="field-hint">Pisahkan nama dengan koma. Kamu otomatis ikut.</div>
+            <div class="field-hint">Pisahkan koma · kamu otomatis ikut</div>
             <div class="per-person" id="spPerPerson"></div>
-            <button class="cta" id="spCreate" style="margin-top:16px">Buat Patungan</button>
+            <button class="cta" id="spCreate" style="margin-top:16px">Simpan</button>
             <button class="cta ghost" id="spCancel" type="button">Batal</button>
           </div>
         </section>
@@ -315,11 +316,11 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             Beranda
           </button>
-          <h2 class="screen-title">Riwayat transaksi</h2>
+          <h2 class="screen-title">Riwayat</h2>
           <div class="filter-row" id="txFilters">
             <button class="cur-pill sel" data-filter="all">Semua</button>
-            <button class="cur-pill" data-filter="in">Uang masuk</button>
-            <button class="cur-pill" data-filter="out">Uang keluar</button>
+            <button class="cur-pill" data-filter="in">Masuk</button>
+            <button class="cur-pill" data-filter="out">Keluar</button>
           </div>
           <div class="tx-list" id="txFullList"></div>
         </section>
@@ -333,12 +334,12 @@
           <h2 class="screen-title">Notifikasi</h2>
           <div class="notif-card">
             <span class="n-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>
-            <div style="flex:1"><b>Kiriman Desember masuk</b><span>฿6.100 dari Ayah (Bangkok) · 1 Des · belum ditukar</span></div>
+            <div style="flex:1"><b>Kiriman Desember masuk</b><span>฿6.100 dari Ayah · 1 Des</span></div>
             <span class="n-dot"></span>
           </div>
           <div class="notif-card">
             <span class="n-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-            <div style="flex:1"><b>Kiriman berikutnya: 1 Januari</b><span>Dari Ayah (Bangkok).</span></div>
+            <div style="flex:1"><b>Kiriman berikutnya</b><span>1 Januari · Ayah (Bangkok)</span></div>
           </div>
         </section>
 
@@ -347,14 +348,14 @@
           <div class="profile-head">
             <div class="avatar">MS</div>
             <h2>Mas Sau</h2>
-            <p>Mahasiswa internasional asal Bangkok, Thailand<br />Kos Melati, Pekalongan · sejak Agu 2025</p>
+            <p>Bangkok, TH · Kos Melati, Pekalongan</p>
           </div>
 
           <div class="set-group">
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>
-              <div class="sr-tx"><b>Mata uang kiriman</b><span>Asal &amp; tujuan bebas dipilih</span></div>
-              <span class="sr-val">Semua mata uang</span>
+              <div class="sr-tx"><b>Mata uang</b></div>
+              <span class="sr-val">Multi-valas</span>
             </div>
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
@@ -363,12 +364,12 @@
             </div>
             <button class="set-row" id="profileTemplateBtn">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></span>
-              <div class="sr-tx"><b>Template pembagian</b><span>Persentase pembagian</span></div>
+              <div class="sr-tx"><b>Bagi kantong</b></div>
               <span class="sr-val" id="profileTemplateVal">30/40/10/8/12</span>
             </button>
             <button class="set-row" id="langBtn">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg></span>
-              <div class="sr-tx"><b>Bahasa aplikasi</b></div>
+              <div class="sr-tx"><b>Bahasa</b></div>
               <span class="sr-val" id="langVal">Indonesia</span>
             </button>
           </div>
@@ -376,17 +377,17 @@
           <div class="set-group">
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
-              <div class="sr-tx"><b>PIN transaksi</b><span>Untuk tukar &amp; bayar QRIS</span></div>
-              <span class="sr-val">Diatur</span>
+              <div class="sr-tx"><b>PIN</b></div>
+              <span class="sr-val">Aktif</span>
             </div>
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.4.6 4.6 1.6 6.4"/><path d="M15 14c0 2.4-.6 4.6-1.6 6.4"/><path d="M12 8a6 6 0 0 1 6 6c0 2-.3 3.9-.9 5.6"/><path d="M6.1 19.6A16 16 0 0 1 5 14a7 7 0 0 1 1.4-4.2"/></svg></span>
-              <div class="sr-tx"><b>Biometrik</b><span>Masuk dengan sidik jari</span></div>
+              <div class="sr-tx"><b>Sidik jari</b></div>
               <label class="switch"><input type="checkbox" id="bioToggle" checked /><span class="track"></span></label>
             </div>
             <div class="set-row">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z"/></svg></span>
-              <div class="sr-tx"><b>Batas per transaksi</b></div>
+              <div class="sr-tx"><b>Batas transaksi</b></div>
               <span class="sr-val">Rp500.000</span>
             </div>
             <button class="set-row" id="helpBtn">
@@ -396,13 +397,13 @@
             </button>
             <button class="set-row" id="blockBtn">
               <span class="sr-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m5.5 5.5 13 13"/></svg></span>
-              <div class="sr-tx"><b>Blokir akun</b><span>Jika ponsel hilang</span></div>
+              <div class="sr-tx"><b>Blokir akun</b></div>
               <span class="sr-val" style="color:var(--red)">Blokir</span>
             </button>
           </div>
 
-          <button class="logout-btn" id="logoutBtn">Keluar dari SakuKos</button>
-          <p class="rate-note">SakuKos v2.1</p>
+          <button class="logout-btn" id="logoutBtn">Keluar</button>
+          <p class="rate-note">v2.1</p>
         </section>
       </div>
 
@@ -434,15 +435,15 @@
 
       <!-- ======== SCANNER ======== -->
       <div class="scanner" id="scanner">
-        <h3>Pindai QRIS</h3>
-        <p id="scannerText">Arahkan kamera ke kode QRIS merchant…</p>
+        <h3>Scan QRIS</h3>
+        <p id="scannerText">Arahkan ke kode QRIS</p>
         <div class="viewfinder">
           <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
           <span class="scanline"></span>
         </div>
         <div class="sc-actions">
           <button id="scanCancel">Batal</button>
-          <button class="solid" id="scanManual">Input manual</button>
+          <button class="solid" id="scanManual">Manual</button>
         </div>
       </div>
 
@@ -460,11 +461,11 @@
           </button>
         </div>
         <div class="bio-pct" id="bioPct"></div>
-        <h3 id="bioTitle">Verifikasi sidik jari</h3>
-        <p class="bio-status" id="bioStatus">Tekan dan tahan jempolmu di sensor sampai lingkaran penuh.</p>
+        <h3 id="bioTitle">Sidik jari</h3>
+        <p class="bio-status" id="bioStatus">Tahan di sensor</p>
         <div class="bio-actions">
           <button id="bioCancel">Batal</button>
-          <button class="primary" id="bioUsePin">Pakai PIN saja</button>
+          <button class="primary" id="bioUsePin">Pakai PIN</button>
         </div>
       </div>
 
@@ -475,27 +476,27 @@
 
         <div class="sheet-view" id="view-qris">
           <h3>Bayar QRIS</h3>
-          <p class="sheet-sub" id="qrisMerchant">Pilih kantong sumber.</p>
+          <p class="sheet-sub" id="qrisMerchant" style="display:none"></p>
           <input type="number" id="qrisAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" />
-          <label class="flabel">Bayar dari kantong</label>
+          <label class="flabel">Dari kantong</label>
           <div class="pick-row" id="qrisPicks"></div>
           <div class="warn" id="qrisWarn"></div>
-          <button class="cta" id="qrisPay">Bayar Sekarang</button>
+          <button class="cta" id="qrisPay">Bayar</button>
           <button class="cta ghost" data-close-sheet>Batal</button>
         </div>
 
         <div class="sheet-view" id="view-review">
-          <h3>Periksa penukaran</h3>
+          <h3>Konfirmasi Tukar</h3>
           <div class="calc-card" style="margin-top:0">
             <div class="calc-row"><span id="rvFromLabel">Dari · THB</span><b id="rvFrom">฿6.100</b></div>
             <div class="calc-row"><span>Ke</span><b id="rvTo">Rupiah (IDR)</b></div>
             <div class="calc-row"><span>Kurs</span><b id="rvRate">1 THB = Rp538</b></div>
             <div class="calc-row"><span>Biaya</span><b id="rvFee">Rp5.000</b></div>
-            <div class="calc-row total"><span>Kamu terima</span><b id="rvNet">Rp3.276.800</b></div>
+            <div class="calc-row total"><span>Terima</span><b id="rvNet">Rp3.276.800</b></div>
           </div>
           <div id="rvSplit" style="margin-top:8px"></div>
-          <button class="cta" id="reviewConfirm">Konfirmasi Penukaran</button>
-          <button class="cta ghost" data-close-sheet>Periksa lagi</button>
+          <button class="cta" id="reviewConfirm">Konfirmasi Tukar</button>
+          <button class="cta ghost" data-close-sheet>Kembali</button>
         </div>
 
         <div class="sheet-view" id="view-topup">
@@ -558,11 +559,11 @@
         </div>
 
         <div class="sheet-view" id="view-move">
-          <h3>Pindah antar kantong</h3>
+          <h3>Pindah Dana</h3>
           <input type="number" id="moveAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" />
-          <label class="flabel">Dari kantong</label>
+          <label class="flabel">Dari</label>
           <div class="pick-row" id="moveFromPicks"></div>
-          <label class="flabel">Ke kantong</label>
+          <label class="flabel">Ke</label>
           <div class="pick-row" id="moveToPicks"></div>
           <div class="warn" id="moveWarn"></div>
           <button class="cta" id="moveConfirm">Pindahkan</button>
@@ -570,7 +571,7 @@
         </div>
 
         <div class="sheet-view" id="view-goal">
-          <h3 id="goalSheetTitle">Nabung ke target</h3>
+          <h3 id="goalSheetTitle">Nabung</h3>
           <p class="sheet-sub"><b id="goalSheetInfo">—</b></p>
           <input type="number" id="goalAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" value="50000" />
           <div class="pick-row">
@@ -578,19 +579,19 @@
             <button class="pick-chip sel" data-goal-amt="50000">Rp50.000</button>
             <button class="pick-chip" data-goal-amt="100000">Rp100.000</button>
           </div>
-          <label class="flabel">Ambil dari kantong</label>
+          <label class="flabel">Dari kantong</label>
           <div class="pick-row" id="goalPicks"></div>
           <div class="warn" id="goalWarn"></div>
-          <button class="cta" id="goalConfirm">Simpan ke Target</button>
+          <button class="cta" id="goalConfirm">Nabung</button>
           <button class="cta ghost" data-close-sheet>Batal</button>
         </div>
 
         <div class="sheet-view" id="view-template">
-          <h3>Template pembagian kiriman</h3>
+          <h3>Bagi Kantong</h3>
           <p class="sheet-sub">Total harus 100%.</p>
           <div id="tplRows"></div>
           <div class="tpl-total"><span>Total</span><b id="tplTotalVal">100%</b></div>
-          <button class="cta" id="tplSave">Simpan Template</button>
+          <button class="cta" id="tplSave">Simpan</button>
           <button class="cta ghost" data-close-sheet>Batal</button>
         </div>
 
