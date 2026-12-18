@@ -15,15 +15,17 @@ var KANTONG = [
 var state = {
   day: 1,
   cycle: 31,
+  mainBal: 0,
   kosLocked: true,
-  qrisPick: "makan",
+  qrisPick: "main",
   qrisMerchant: "",
-  topupPick: "makan",
+  topupPick: "main",
   topupMethod: "va",
   topupProvider: "BCA",
-  moveFrom: "jajan",
-  moveTo: "makan",
-  goalPick: "jajan",
+  moveFrom: "makan",
+  moveTo: "main",
+  goalPick: "main",
+  allocMode: "template",
   goals: [],
   activeGoalId: null,
   detailId: "makan",
@@ -45,15 +47,40 @@ function wrapBaht(html){
 }
 function rp(n){ return "Rp" + Math.round(n).toLocaleString("id-ID"); }
 function kantongById(id){ for (var i=0;i<KANTONG.length;i++) if (KANTONG[i].id===id) return KANTONG[i]; return null; }
-function totalBalance(){
+function kantongTotal(){
   var t = 0;
   KANTONG.forEach(function(k){ t += k.bal; });
   return t;
 }
+function totalBalance(){
+  return state.mainBal + kantongTotal();
+}
 function spendable(){
-  var t = 0;
+  var t = state.mainBal;
   KANTONG.forEach(function(k){ if (k.id !== "kos") t += k.bal; });
   return t;
+}
+function sourceBal(id){
+  if (id === "main") return state.mainBal;
+  var k = kantongById(id);
+  return k ? k.bal : 0;
+}
+function sourceName(id){
+  if (id === "main") return "Saldo Utama";
+  var k = kantongById(id);
+  return k ? "Kantong " + k.name : "—";
+}
+function sourceShortName(id){
+  if (id === "main") return "Saldo Utama";
+  var k = kantongById(id);
+  return k ? k.name : "—";
+}
+function addBalance(id, delta){
+  if (id === "main"){ state.mainBal += delta; return; }
+  var k = kantongById(id);
+  if (!k) return;
+  k.bal += delta;
+  if (delta > 0) k.cap = Math.max(k.cap, k.bal);
 }
 function remainingDays(){ return state.cycle - state.day + 1; }
 function safePerDay(){ var r = remainingDays(); return r > 0 ? Math.floor(spendable() / r) : spendable(); }
@@ -152,22 +179,39 @@ function openSheet(view){
 function closeSheet(){
   stopTopupTimer();
   topupSession = null;
+  templateReturnToAlloc = false;
   $("sheetVeil").classList.remove("open");
   $("sheet").classList.remove("open");
 }
-function openSuccess(title, text, breakdownHtml){
+var successActionCb = null;
+function openSuccess(title, text, breakdownHtml, opts){
   $("successTitle").textContent = title;
   $("successText").innerHTML = wrapBaht(escHtml(text));
   var bd = $("successBreakdown");
   if (breakdownHtml){ bd.innerHTML = breakdownHtml; bd.style.display = "block"; }
   else bd.style.display = "none";
+  var actBtn = $("successAction");
+  if (opts && opts.actionLabel && opts.onAction){
+    actBtn.textContent = opts.actionLabel;
+    actBtn.style.display = "";
+    successActionCb = opts.onAction;
+  } else {
+    actBtn.style.display = "none";
+    successActionCb = null;
+  }
   openSheet("success");
 }
 $("sheetVeil").addEventListener("click", closeSheet);
 document.querySelectorAll("[data-close-sheet]").forEach(function(b){
   b.addEventListener("click", closeSheet);
 });
+$("successAction").addEventListener("click", function(){
+  var cb = successActionCb;
+  successActionCb = null;
+  if (cb) cb();
+});
 $("successClose").addEventListener("click", function(){
+  successActionCb = null;
   closeSheet();
   if (currentScreen !== "home") goTo("home", true);
 });
@@ -384,9 +428,11 @@ function renderHero(animate){
   }
   el.setAttribute("data-val", spd);
   renderHomeWallets();
-  var idr = totalBalance();
+  var mainIdr = state.mainBal;
+  var pocketIdr = kantongTotal();
+  var idr = mainIdr + pocketIdr;
   var fx = foreignBalances();
-  var bottomEl = $("heroBottom"), divEl = $("heroDivider");
+  var bottomEl = $("heroBottom"), divEl = $("heroDivider"), ctaEl = $("heroCta");
   function showBottom(code, shownCount){
     divEl.style.display = "";
     bottomEl.style.display = "";
@@ -404,24 +450,35 @@ function renderHero(animate){
     bottomEl.style.display = "none";
   }
   if (idr > 0){
-    $("heroKlabel").textContent = "Saldo Rupiah";
-    $("currentMoney").textContent = rp(idr);
-    $("heroSub").textContent = "Di 5 kantong";
+    $("heroKlabel").textContent = "Saldo Utama";
+    $("currentMoney").textContent = rp(mainIdr);
+    $("heroSub").textContent = "Di kantong · " + rp(pocketIdr);
     if (fx.length) showBottom(fx[0], 1); else hideBottom();
-    $("heroCta").textContent = fx.length ? "Tukar " + fx[0] : "Tukar Valas";
+    if (mainIdr > 0){
+      ctaEl.textContent = "Bagi ke Kantong";
+      ctaEl.setAttribute("data-action", "allocate");
+    } else if (fx.length){
+      ctaEl.textContent = "Tukar " + fx[0];
+      ctaEl.setAttribute("data-action", "exchange");
+    } else {
+      ctaEl.textContent = "Top Up";
+      ctaEl.setAttribute("data-action", "topup");
+    }
   } else if (fx.length){
     var top = fx[0];
     $("heroKlabel").textContent = top === "THB" ? "Kiriman 1 Des · THB" : "Saldo " + top;
     $("currentMoney").innerHTML = destFmtHtml(top, fxWallets[top]);
     $("heroSub").textContent = top === "THB" ? "Dari Ayah · Bangkok" : "Saldo valas";
     if (fx.length > 1) showBottom(fx[1], 2); else hideBottom();
-    $("heroCta").textContent = "Tukar " + top;
+    ctaEl.textContent = "Tukar " + top;
+    ctaEl.setAttribute("data-action", "exchange");
   } else {
-    $("heroKlabel").textContent = "Saldo";
+    $("heroKlabel").textContent = "Saldo Utama";
     $("currentMoney").textContent = rp(0);
-    $("heroSub").textContent = "Kosong";
+    $("heroSub").textContent = "Di kantong · Rp0";
     hideBottom();
-    $("heroCta").textContent = "Tukar Valas";
+    ctaEl.textContent = "Tukar Valas";
+    ctaEl.setAttribute("data-action", "exchange");
   }
   $("safeCard").style.display = idr > 0 ? "" : "none";
   var sdEl = $("safeDaysLabel"); if (sdEl) sdEl.textContent = remainingDays() + " hr";
@@ -440,6 +497,11 @@ function txRowHtml(tx){
     return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>' +
       '<span class="t-tx"><b>' + nameHtml + "</b><span>" + subHtml + "</span></span>" +
       '<span class="t-amt">Tukar</span>';
+  }
+  if (tx.internal){
+    return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span>' +
+      '<span class="t-tx"><b>' + nameHtml + "</b><span>" + subHtml + "</span></span>" +
+      '<span class="t-amt">' + rp(Math.abs(tx.amt)) + "</span>";
   }
   return '<span class="t-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
     (tx.amt > 0
@@ -462,8 +524,8 @@ function renderTxFull(){
   var list = $("txFullList"); list.innerHTML = "";
   var shown = 0;
   state.txs.forEach(function(tx){
-    if (state.txFilter === "in" && tx.amt <= 0) return;
-    if (state.txFilter === "out" && tx.amt >= 0) return;
+    if (state.txFilter === "in" && (tx.internal || tx.amt <= 0)) return;
+    if (state.txFilter === "out" && (tx.internal || tx.amt >= 0)) return;
     shown++;
     var row = document.createElement("div");
     row.className = "tx"; row.innerHTML = txRowHtml(tx);
@@ -478,7 +540,12 @@ $("txFilters").addEventListener("click", function(e){
   this.querySelectorAll(".cur-pill").forEach(function(p){ p.classList.toggle("sel", p === b); });
   renderTxFull();
 });
-$("heroCta").addEventListener("click", function(){ goTo("exchange"); });
+$("heroCta").addEventListener("click", function(){
+  var act = this.getAttribute("data-action") || "exchange";
+  if (act === "allocate") openAllocate();
+  else if (act === "topup") openTopup("main");
+  else goTo("exchange");
+});
 $("copyAcctBtn").addEventListener("click", function(){
   var raw = "000011110116";
   var btn = this;
@@ -582,7 +649,7 @@ function renderGoal(){ renderGoals(); }
 function lockRowHtml(k){
   return '<div class="lock-box"><div class="lock-row" style="margin-top:0;padding-top:0;border-top:none">' +
     '<div class="lr-tx"><b>Kunci kantong</b>' +
-    "<span>Blokir pembayaran</span></div>" +
+    "<span>Blokir bayar &amp; tarik</span></div>" +
     '<label class="switch"><input type="checkbox" data-lock="' + k.id + '"' + (state.kosLocked ? " checked" : "") + ' /><span class="track"></span></label></div></div>';
 }
 function bindLock(scope){
@@ -617,6 +684,7 @@ function renderKantongFull(){
     });
     wrap.appendChild(card);
   });
+  var kmb = $("kantongMainBal"); if (kmb) kmb.textContent = rp(state.mainBal);
   $("templateSummary").textContent = KANTONG.map(function(k){ return k.pct; }).join("/");
   $("profileTemplateVal").textContent = KANTONG.map(function(k){ return k.pct; }).join("/");
 }
@@ -631,6 +699,16 @@ function renderDetail(){
   var icMove = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
   var icPaykos = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8"/><path d="M8 12h8"/></svg>';
   var icQris = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>';
+  var actionsHtml = k.id === "kos"
+    ? '<div class="detail-actions cols-4">' +
+      '<button class="d-act" data-dact="topup"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icTopup + "</span>Top Up</button>" +
+      '<button class="d-act" data-dact="move"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icMove + "</span>Tarik</button>" +
+      '<button class="d-act" data-dact="paykos"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icPaykos + "</span>Bayar Kos</button>" +
+      '<button class="d-act" data-dact="qris"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icQris + "</span>QRIS</button></div>"
+    : '<div class="detail-actions">' +
+      '<button class="d-act" data-dact="topup"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icTopup + "</span>Top Up</button>" +
+      '<button class="d-act" data-dact="move"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icMove + "</span>Pindah</button>" +
+      '<button class="d-act" data-dact="qris"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icQris + "</span>QRIS</button></div>";
   $("detailHero").innerHTML =
     '<div class="dh-top"><span class="k-ic" style="background:' + k.soft + '">' + iconSvg(k, 24) + "</span>" +
     '<div><div class="dh-name">' + k.name + "</div>" +
@@ -638,18 +716,12 @@ function renderDetail(){
     '<div class="dh-main"><div class="dh-left"><span class="dh-label">Saldo</span>' +
     '<div class="dh-bal" data-bal="' + k.id + '">' + rp(k.bal) + "</div>" +
     '<div class="dh-cap">' + (k.cap > 0 ? "Alokasi " + rp(k.cap) : "Belum dialokasi") + "</div></div>" +
-    ringHtml(k, 88, "lg") + "</div>" +
-    '<div class="detail-actions">' +
-    '<button class="d-act" data-dact="topup"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icTopup + "</span>Top Up</button>" +
-    (k.id === "kos"
-      ? '<button class="d-act" data-dact="paykos"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icPaykos + "</span>Bayar Kos</button>"
-      : '<button class="d-act" data-dact="move"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icMove + "</span>Pindah</button>") +
-    '<button class="d-act" data-dact="qris"><span class="da-ic" style="background:' + k.soft + ";color:" + k.color + '">' + icQris + "</span>QRIS</button></div>";
+    ringHtml(k, 88, "lg") + "</div>" + actionsHtml;
   $("detailHero").querySelectorAll("[data-dact]").forEach(function(b){
     b.addEventListener("click", function(){
       var act = b.getAttribute("data-dact");
       if (act === "topup") openTopup(k.id);
-      else if (act === "move") openMove(k.id);
+      else if (act === "move") openMove(k.id, "main");
       else if (act === "qris"){ state.qrisPick = k.id; openScanner(false); }
       else if (act === "paykos"){
         if (state.kosLocked){ toast("Kantong Kos terkunci — buka dulu untuk bayar kos."); return; }
@@ -665,7 +737,7 @@ function renderDetail(){
   lockWrap.innerHTML = k.lockable ? lockRowHtml(k) : "";
   bindLock(lockWrap);
   var list = $("detailTxList"); list.innerHTML = "";
-  var mine = state.txs.filter(function(tx){ return tx.kid === k.id; });
+  var mine = state.txs.filter(function(tx){ return tx.kid === k.id || tx.fromKid === k.id; });
   if (!mine.length) list.innerHTML = '<p class="empty-note">Belum ada transaksi.</p>';
   mine.forEach(function(tx){
     var row = document.createElement("div");
@@ -763,9 +835,6 @@ function renderFx(){
   var balBig = $("fxThbBalBig"); if (balBig) balBig.innerHTML = destFmtHtml(fxSrc, balNow);
   $("fxSym").innerHTML = wrapBaht(escHtml(ALL[fxSrc].sym));
   $("fxFromTitle").textContent = "Saldo " + fxSrc;
-  var isIdr = fxDest === "IDR";
-  $("fxSplitSection").style.display = isIdr ? "" : "none";
-  if (isIdr) renderSplitPreview();
   updateFxCalc();
   updateFxGate();
 }
@@ -777,42 +846,10 @@ function updateFxCalc(){
   $("calcFee").innerHTML = fxDest === "IDR" ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + "  (" + escHtml(rp(n.feeIdr)) + ")";
   $("calcNetLabel").textContent = fxDest === "IDR" ? "Terima" : "Terima (" + fxDest + ")";
   $("calcNet").innerHTML = destFmtHtml(fxDest, n.netDest);
-  if (fxDest === "IDR"){
-    var amounts = splitAmounts(n.netIdr);
-    KANTONG.forEach(function(kk, ii){
-      var cell = document.querySelector('[data-split-amt="' + kk.id + '"]');
-      if (cell) cell.textContent = rp(amounts[ii]);
-    });
-  }
-}
-function renderSplitPreview(){
-  var amounts = splitAmounts(fxNumbers().netIdr);
-  var prev = $("splitPreview"); prev.innerHTML = "";
-  KANTONG.forEach(function(k, i){
-    var row = document.createElement("div");
-    row.className = "split-row";
-    row.innerHTML =
-      '<span class="s-dot" style="background:' + k.color + '"></span>' +
-      '<span class="s-name">' + k.name + "</span>" +
-      '<input type="number" min="0" max="100" value="' + k.pct + '" data-split-pct="' + k.id + '" inputmode="numeric" aria-label="Persen ' + k.name + '" style="width:62px;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);padding:6px 8px;font-size:13px;font-weight:700;text-align:right;outline:none" />' +
-      '<span class="s-pct">%</span><b data-split-amt="' + k.id + '">' + rp(amounts[i]) + "</b>";
-    prev.appendChild(row);
-  });
-  prev.querySelectorAll("[data-split-pct]").forEach(function(inp){
-    inp.addEventListener("input", function(){
-      var k = kantongById(inp.getAttribute("data-split-pct"));
-      k.pct = Math.max(0, parseInt(inp.value, 10) || 0);
-      updateFxCalc();
-      updateFxGate();
-      renderKantongFull();
-    });
-  });
 }
 $("fxSrcSelect").addEventListener("change", function(){
   fxSrc = this.value;
   if (fxDest === fxSrc) fxDest = "IDR";
-  /* Nominal tidak diisi otomatis — user mengisi sendiri dari saldo
-     yang tampil di kartu atas. */
   $("fxAmountInput").value = "";
   renderFx();
 });
@@ -834,18 +871,13 @@ $("fxAllBtn").addEventListener("click", function(){
 });
 function updateFxGate(){
   var n = fxNumbers();
-  var total = splitTotalPct();
-  var tEl = $("splitTotal");
-  if (tEl){ tEl.textContent = total + "%"; tEl.style.color = total === 100 ? "var(--green)" : "var(--red)"; }
   var btn = $("fxConfirm");
-  var splitOk = fxDest !== "IDR" || total === 100;
-  btn.disabled = !(n.amt > 0 && !n.over && n.netIdr > 0 && splitOk);
+  btn.disabled = !(n.amt > 0 && !n.over && n.netIdr > 0);
   btn.textContent = srcBal() <= 0 ? "Saldo " + fxSrc + " habis" : (n.over ? "Melebihi saldo " + fxSrc : "Tukar ke " + fxDest);
 }
 $("fxConfirm").addEventListener("click", function(){
   var n = fxNumbers();
   if (n.amt <= 0 || n.over) return;
-  if (fxDest === "IDR" && splitTotalPct() !== 100) return;
   $("rvFromLabel").textContent = "Dari · " + fxSrc;
   $("rvFrom").innerHTML = destFmtHtml(fxSrc, n.amt) + " (" + escHtml(fxSrc) + ")";
   $("rvTo").textContent = ALL[fxDest].name + " (" + fxDest + ")";
@@ -853,7 +885,9 @@ $("fxConfirm").addEventListener("click", function(){
   var rvGrossEl = $("rvGross"); if (rvGrossEl) rvGrossEl.innerHTML = destFmtHtml(fxDest, n.grossDest);
   $("rvFee").innerHTML = fxDest === "IDR" ? escHtml(rp(n.feeIdr)) : destFmtHtml(fxDest, n.feeDest) + " (" + escHtml(rp(n.feeIdr)) + ")";
   $("rvNet").innerHTML = destFmtHtml(fxDest, n.netDest);
-  $("rvSplit").innerHTML = fxDest === "IDR" ? splitBreakdown(n.netIdr) : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + escHtml(fxDest) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>';
+  $("rvSplit").innerHTML = fxDest === "IDR"
+    ? '<div class="calc-row"><span>Masuk ke</span><b>Saldo Utama</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>'
+    : '<div class="calc-row"><span>Masuk ke</span><b>Saldo ' + escHtml(fxDest) + '</b></div><div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, srcBal() - n.amt) + '</b></div>';
   openSheet("review");
 });
 $("reviewConfirm").addEventListener("click", function(){
@@ -864,13 +898,18 @@ $("reviewConfirm").addEventListener("click", function(){
   setTimeout(function(){
     fxWallets[fxSrc] = roundFx(fxSrc, fxWallets[fxSrc] - n.amt);
     state.remittancePending = fxWallets.THB > 0;
-    var breakdown = null, successText = "";
+    var breakdown = null, successText = "", opts = null;
     if (fxDest === "IDR"){
-      var amounts = splitAmounts(n.netIdr);
-      KANTONG.forEach(function(k, i){ k.bal += amounts[i]; k.cap = Math.max(k.cap, k.bal); });
-      pushTx("Tukar " + fxSrc + " \u2192 Rupiah (" + destFmt(fxSrc, n.amt) + ")", "Semua kantong", null, n.netIdr);
-      breakdown = splitBreakdown(n.netIdr);
-      successText = destFmt(fxSrc, n.amt) + " \u2192 " + rp(n.netIdr) + " · sisa " + destFmt(fxSrc, fxWallets[fxSrc]);
+      state.mainBal += n.netIdr;
+      pushTx("Tukar " + fxSrc + " \u2192 Rupiah (" + destFmt(fxSrc, n.amt) + ")", "Saldo Utama", "main", n.netIdr);
+      breakdown =
+        '<div class="calc-row"><span>Dari ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, n.amt) + '</b></div>' +
+        '<div class="calc-row"><span>Biaya</span><b>' + rp(n.feeIdr) + '</b></div>' +
+        '<div class="calc-row total"><span>Masuk Saldo Utama</span><b>' + rp(n.netIdr) + '</b></div>' +
+        '<div class="calc-row"><span>Saldo Utama</span><b>' + rp(state.mainBal) + '</b></div>' +
+        '<div class="calc-row"><span>Sisa ' + escHtml(fxSrc) + '</span><b>' + destFmtHtml(fxSrc, fxWallets[fxSrc]) + '</b></div>';
+      successText = destFmt(fxSrc, n.amt) + " \u2192 " + rp(n.netIdr) + " masuk Saldo Utama";
+      opts = { actionLabel: "Bagi ke Kantong", onAction: function(){ openAllocate(); } };
     } else {
       fxWallets[fxDest] = roundFx(fxDest, (fxWallets[fxDest] || 0) + n.netDest);
       pushTx("Tukar " + fxSrc + " \u2192 " + fxDest + " (" + destFmt(fxSrc, n.amt) + ")", "Saldo " + fxDest, null, 0);
@@ -884,7 +923,7 @@ $("reviewConfirm").addEventListener("click", function(){
     $("fxAmountInput").value = "";
     renderFx();
     btn.disabled = false; btn.textContent = "Konfirmasi Tukar";
-    openSuccess("Penukaran berhasil", successText, breakdown);
+    openSuccess("Penukaran berhasil", successText, breakdown, opts);
   }, 900);
 });
 
@@ -1018,8 +1057,8 @@ function closeScanner(){
   clearTimeout(scanTimer);
   $("scanner").classList.remove("open");
 }
-$("heroQrisBtn").addEventListener("click", function(){ openScanner(true); });
-$("heroTopupBtn").addEventListener("click", function(){ openTopup(); });
+$("heroQrisBtn").addEventListener("click", function(){ state.qrisPick = "main"; openScanner(true); });
+$("heroTopupBtn").addEventListener("click", function(){ openTopup("main"); });
 $("scanCancel").addEventListener("click", closeScanner);
 $("scanManual").addEventListener("click", function(){
   closeScanner();
@@ -1036,23 +1075,16 @@ function openQrisSheet(){
   openSheet("qris");
 }
 function renderQrisPicks(){
-  var row = $("qrisPicks"); row.innerHTML = "";
-  KANTONG.forEach(function(k){
-    var b = document.createElement("button");
-    b.className = "pick-chip" + (state.qrisPick === k.id ? " sel" : "");
-    b.innerHTML = k.name + "<small>" + rp(k.bal) + (k.id === "kos" && state.kosLocked ? " · terkunci" : "") + "</small>";
-    b.addEventListener("click", function(){
-      state.qrisPick = k.id;
-      renderQrisPicks(); checkQris();
-    });
-    row.appendChild(b);
-  });
+  renderPicks($("qrisPicks"), state.qrisPick, function(id){
+    state.qrisPick = id;
+    renderQrisPicks(); checkQris();
+  }, { showBal: true, includeMain: true, showLock: true });
 }
 function checkQris(){
   var amt = parseFloat($("qrisAmount").value) || 0;
-  var k = kantongById(state.qrisPick);
+  var bal = sourceBal(state.qrisPick);
   var warn = $("qrisWarn");
-  if (k.id === "kos" && state.kosLocked && amt > 0){
+  if (state.qrisPick === "kos" && state.kosLocked && amt > 0){
     warn.textContent = "Kantong Kos terkunci.";
     warn.classList.add("show"); return false;
   }
@@ -1060,8 +1092,8 @@ function checkQris(){
     warn.textContent = "Sekali bayar maks. Rp500.000.";
     warn.classList.add("show"); return false;
   }
-  if (amt > k.bal && amt > 0){
-    warn.textContent = "Saldo " + k.name + " kurang " + rp(amt - k.bal) + ".";
+  if (amt > bal && amt > 0){
+    warn.textContent = "Saldo " + sourceShortName(state.qrisPick) + " kurang " + rp(amt - bal) + ".";
     warn.classList.add("show"); return false;
   }
   warn.classList.remove("show");
@@ -1072,13 +1104,13 @@ $("qrisPay").addEventListener("click", function(){
   var amt = parseFloat($("qrisAmount").value) || 0;
   if (amt <= 0){ toast("Isi nominal pembayarannya dulu."); return; }
   if (!checkQris()) return;
-  var k = kantongById(state.qrisPick);
-  k.bal -= amt;
+  addBalance(state.qrisPick, -amt);
   var label = state.qrisMerchant ? "Bayar QRIS — " + state.qrisMerchant : "Bayar QRIS — merchant";
-  pushTx(label, k.name, k.id, -amt);
+  pushTx(label, sourceShortName(state.qrisPick), state.qrisPick, -amt);
   $("qrisAmount").value = "";
   refreshMoney(true);
-  openSuccess("Pembayaran berhasil", rp(amt) + " dari Kantong " + k.name + " · sisa " + rp(k.bal));
+  if (currentScreen === "detail") renderDetail();
+  openSuccess("Pembayaran berhasil", rp(amt) + " dari " + sourceName(state.qrisPick) + " · sisa " + rp(sourceBal(state.qrisPick)));
 });
 
 /* ================= TOP UP ================= */
@@ -1086,16 +1118,27 @@ $("qrisPay").addEventListener("click", function(){
 var TOPUP_DEBIT_FEE = 0;           // Kartu Debit: gratis (Rp0)
 var TOPUP_CREDIT_FEE_RATE = 0.025; // Kartu Kredit: 2,5% dari nominal
 
-function renderPicks(rowEl, selectedId, onPick, showBal){
-  rowEl.innerHTML = "";
+function renderPicks(rowEl, selectedId, onPick, opts){
+  var showBal = typeof opts === "object" ? !!opts.showBal : !!opts;
+  var includeMain = typeof opts === "object" && !!opts.includeMain;
+  var mainLast = typeof opts === "object" && !!opts.mainLast;
+  var showLock = typeof opts === "object" && !!opts.showLock;
+  var items = [];
+  if (includeMain && !mainLast) items.push({ id: "main", name: "Saldo Utama", bal: state.mainBal, locked: false });
   KANTONG.forEach(function(k){
+    items.push({ id: k.id, name: k.name, bal: k.bal, locked: showLock && k.id === "kos" && state.kosLocked });
+  });
+  if (includeMain && mainLast) items.push({ id: "main", name: "Saldo Utama", bal: state.mainBal, locked: false });
+  rowEl.innerHTML = "";
+  items.forEach(function(it){
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "pick-chip" + (selectedId === k.id ? " sel" : "");
+    b.className = "pick-chip" + (selectedId === it.id ? " sel" : "");
     b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", selectedId === k.id ? "true" : "false");
-    b.innerHTML = k.name + (showBal ? "<small>" + rp(k.bal) + "</small>" : "");
-    b.addEventListener("click", function(){ onPick(k.id); });
+    b.setAttribute("aria-checked", selectedId === it.id ? "true" : "false");
+    b.setAttribute("data-pick-id", it.id);
+    b.innerHTML = it.name + (showBal ? "<small>" + rp(it.bal) + (it.locked ? " · terkunci" : "") + "</small>" : "");
+    b.addEventListener("click", function(){ onPick(it.id); });
     rowEl.appendChild(b);
   });
 }
@@ -1156,7 +1199,7 @@ function renderTopupPicks(){
     state.topupPick = id;
     renderTopupPicks();
     updateTopupSummary();
-  }, true);
+  }, { showBal: true, includeMain: true });
 }
 function renderTopupMethods(){
   var list = $("topupMethods");
@@ -1219,8 +1262,7 @@ function syncTopupPresets(amt){
 function updateTopupSummary(){
   var n = topupNumbers();
   var m = n.method;
-  var k = kantongById(state.topupPick);
-  $("tuSumKantong").textContent = k ? "Kantong " + k.name : "—";
+  $("tuSumKantong").textContent = sourceName(state.topupPick);
   $("tuSumNominal").textContent = rp(n.amt);
   $("tuSumFeeLabel").textContent = m.feeRate > 0 ? "Biaya (" + topupPctText(m.feeRate) + ")" : "Biaya";
   $("tuSumFee").textContent = m.feeRate > 0 ? rp(n.fee) : (n.fee > 0 ? rp(n.fee) : "Gratis");
@@ -1240,7 +1282,7 @@ function updateTopupSummary(){
   syncTopupPresets(n.amt);
 }
 function openTopup(kid){
-  if (kid) state.topupPick = kid;
+  state.topupPick = kid || "main";
   $("topupAmount").value = "";
   renderTopupPicks();
   renderTopupMethods();
@@ -1339,11 +1381,10 @@ $("topupNext").addEventListener("click", function(){
     return;
   }
   var m = n.method;
-  var k = kantongById(state.topupPick);
   topupSession = {
     amt: n.amt, fee: n.fee, feeRate: m.feeRate, total: n.total,
     method: state.topupMethod, provider: state.topupProvider,
-    kid: k.id, code: makePayCode(),
+    kid: state.topupPick, code: makePayCode(),
     token: Date.now() + "-" + Math.floor(Math.random() * 1e6)
   };
   $("tpMethodLine").textContent = m.label + (topupSession.provider ? " · " + topupSession.provider : "");
@@ -1387,7 +1428,7 @@ $("topupNext").addEventListener("click", function(){
       cbtn.addEventListener("click", function(){ copyTopupCode(rawCode, cbtn); });
     }
   }
-  $("tpKantong").textContent = "Kantong " + k.name;
+  $("tpKantong").textContent = sourceName(state.topupPick);
   $("tpNominal").textContent = rp(n.amt);
   $("tpFeeLabel").textContent = m.feeRate > 0 ? "Biaya (" + topupPctText(m.feeRate) + ")" : "Biaya";
   $("tpFee").textContent = m.feeRate > 0 ? rp(n.fee) : (n.fee > 0 ? rp(n.fee) : "Gratis");
@@ -1413,83 +1454,241 @@ $("tpPaidBtn").addEventListener("click", function(){
   setTimeout(function(){
     if (!topupSession || topupSession.token !== s.token) return;
     topupSession = null;
-    var k = kantongById(s.kid);
-    k.bal += s.amt; k.cap = Math.max(k.cap, k.bal);
+    addBalance(s.kid, s.amt);
     var methodTitle = m.label + (s.provider ? " " + s.provider : "");
-    pushTx("Top up via " + methodTitle, k.name, k.id, s.amt);
+    pushTx("Top up via " + methodTitle, sourceShortName(s.kid), s.kid, s.amt);
     refreshMoney(true);
+    if (currentScreen === "detail") renderDetail();
     var feeLbl = s.feeRate > 0 ? "Biaya (" + topupPctText(s.feeRate) + ")" : "Biaya";
     var feeVal = s.fee > 0 ? rp(s.fee) : "Gratis";
+    var destLbl = sourceName(s.kid);
     var bd =
       '<div class="calc-row"><span>Metode</span><b>' + escHtml(methodTitle) + "</b></div>" +
       '<div class="calc-row"><span>Nominal top up</span><b>' + rp(s.amt) + "</b></div>" +
       '<div class="calc-row"><span>' + feeLbl + "</span><b>" + feeVal + "</b></div>" +
       '<div class="calc-row"><span>Total dibayar</span><b>' + rp(s.total) + "</b></div>" +
-      '<div class="calc-row total"><span>Masuk ke</span><b>Kantong ' + k.name + "</b></div>";
-    openSuccess("Pembayaran terverifikasi", rp(s.amt) + " masuk ke Kantong " + k.name + " · saldo " + rp(k.bal), bd);
+      '<div class="calc-row total"><span>Masuk ke</span><b>' + escHtml(destLbl) + "</b></div>";
+    openSuccess("Pembayaran terverifikasi", rp(s.amt) + " masuk ke " + destLbl + " · saldo " + rp(sourceBal(s.kid)), bd);
   }, 1900);
 });
 
-/* ================= PINDAH KANTONG ================= */
+/* ================= BAGI KE KANTONG ================= */
+var allocManualVals = {};
+var templateReturnToAlloc = false;
+function allocateValues(){
+  if (state.allocMode === "template"){
+    var amt = Math.max(0, Math.round(parseFloat($("allocAmount").value) || 0));
+    return amt > 0 ? splitAmounts(amt) : KANTONG.map(function(){ return 0; });
+  }
+  return KANTONG.map(function(k){ return Math.max(0, Math.round(allocManualVals[k.id] || 0)); });
+}
+function renderAllocateRows(){
+  var wrap = $("allocRows"); wrap.innerHTML = "";
+  var tplWrap = $("allocTplWrap");
+  tplWrap.style.display = state.allocMode === "template" ? "" : "none";
+  if (state.allocMode === "template"){
+    var vals = allocateValues();
+    KANTONG.forEach(function(k, i){
+      var row = document.createElement("div");
+      row.className = "split-row";
+      row.innerHTML =
+        '<span class="s-dot" style="background:' + k.color + '"></span>' +
+        '<span class="s-name">' + k.name + "</span>" +
+        '<span class="s-pct">' + k.pct + '%</span>' +
+        '<b data-alloc-amt="' + k.id + '">' + rp(vals[i]) + "</b>";
+      wrap.appendChild(row);
+    });
+  } else {
+    KANTONG.forEach(function(k){
+      var row = document.createElement("div");
+      row.className = "alloc-manual-row";
+      var curVal = allocManualVals[k.id] || "";
+      row.innerHTML =
+        '<span class="s-dot" style="background:' + k.color + '"></span>' +
+        '<span class="am-tx"><b>' + k.name + "</b><small>Saldo " + rp(k.bal) + "</small></span>" +
+        '<input type="number" min="0" inputmode="numeric" placeholder="0" value="' + curVal + '" data-alloc-man="' + k.id + '" aria-label="Alokasi ' + k.name + '" />';
+      wrap.appendChild(row);
+    });
+    wrap.querySelectorAll("[data-alloc-man]").forEach(function(inp){
+      inp.addEventListener("input", function(){
+        allocManualVals[inp.getAttribute("data-alloc-man")] = Math.max(0, parseFloat(inp.value) || 0);
+        updateAllocateSummary();
+      });
+    });
+  }
+}
+function updateAllocateSummary(){
+  var vals = allocateValues();
+  var total = vals.reduce(function(a, b){ return a + b; }, 0);
+  var remain = state.mainBal - total;
+  if (state.allocMode === "template"){
+    KANTONG.forEach(function(k, i){
+      var cell = document.querySelector('[data-alloc-amt="' + k.id + '"]');
+      if (cell) cell.textContent = rp(vals[i]);
+    });
+  }
+  $("allocAvail").textContent = rp(state.mainBal);
+  $("allocSumTotal").textContent = rp(total);
+  var remEl = $("allocSumRemain");
+  remEl.textContent = remain >= 0 ? rp(remain) : "−" + rp(Math.abs(remain));
+  remEl.style.color = remain >= 0 ? "var(--green)" : "var(--red)";
+  var warn = $("allocWarn");
+  var msg = "";
+  if (state.mainBal <= 0) msg = "Saldo Utama kosong.";
+  else if (total > state.mainBal) msg = "Melebihi Saldo Utama (" + rp(total - state.mainBal) + ").";
+  warn.textContent = msg;
+  warn.classList.toggle("show", !!msg);
+  $("allocConfirm").disabled = !(total > 0 && total <= state.mainBal);
+}
+function openAllocate(){
+  allocManualVals = {};
+  $("allocAmount").value = "";
+  document.querySelectorAll("[data-alloc-pct]").forEach(function(b){ b.classList.remove("sel"); });
+  document.querySelectorAll("[data-alloc-mode]").forEach(function(b){
+    var on = b.getAttribute("data-alloc-mode") === state.allocMode;
+    b.classList.toggle("sel", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  renderAllocateRows();
+  updateAllocateSummary();
+  openSheet("allocate");
+  $("sheet").scrollTop = 0;
+}
+$("allocModes").addEventListener("click", function(e){
+  var b = e.target.closest("[data-alloc-mode]");
+  if (!b) return;
+  state.allocMode = b.getAttribute("data-alloc-mode");
+  document.querySelectorAll("[data-alloc-mode]").forEach(function(x){
+    var on = x === b;
+    x.classList.toggle("sel", on);
+    x.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  renderAllocateRows();
+  updateAllocateSummary();
+});
+$("allocAmount").addEventListener("input", function(){
+  document.querySelectorAll("[data-alloc-pct]").forEach(function(b){ b.classList.remove("sel"); });
+  updateAllocateSummary();
+});
+document.querySelectorAll("[data-alloc-pct]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var pct = parseInt(b.getAttribute("data-alloc-pct"), 10);
+    var amt = pct === 100 ? state.mainBal : Math.floor(state.mainBal * pct / 100);
+    $("allocAmount").value = amt > 0 ? amt : "";
+    document.querySelectorAll("[data-alloc-pct]").forEach(function(x){ x.classList.toggle("sel", x === b); });
+    updateAllocateSummary();
+  });
+});
+$("allocEditTplBtn").addEventListener("click", function(){
+  templateReturnToAlloc = true;
+  openTemplate();
+});
+$("kantongAllocBtn").addEventListener("click", openAllocate);
+$("kantongMoveBtn").addEventListener("click", function(){ openMove(); });
+$("allocConfirm").addEventListener("click", function(){
+  var vals = allocateValues();
+  var total = vals.reduce(function(a, b){ return a + b; }, 0);
+  if (total <= 0){ toast("Isi nominal yang mau dibagi dulu."); return; }
+  if (total > state.mainBal){ toast("Melebihi Saldo Utama."); return; }
+  state.mainBal -= total;
+  var bd = "";
+  KANTONG.forEach(function(k, i){
+    if (vals[i] > 0){
+      k.bal += vals[i];
+      k.cap = Math.max(k.cap, k.bal);
+      bd += '<div class="calc-row"><span>' + k.name + "</span><b>" + rp(vals[i]) + "</b></div>";
+    }
+  });
+  bd += '<div class="calc-row total"><span>Sisa Saldo Utama</span><b>' + rp(state.mainBal) + "</b></div>";
+  state.txs.unshift({
+    name: "Bagi ke kantong",
+    kantong: state.allocMode === "template" ? "Template" : "Manual",
+    kid: "main",
+    when: "Baru saja",
+    amt: total,
+    internal: true
+  });
+  refreshMoney(true);
+  openSuccess("Berhasil dibagi", rp(total) + " dibagi ke kantong · sisa Saldo Utama " + rp(state.mainBal), bd);
+});
+
+/* ================= PINDAH / TARIK ================= */
 function renderMovePicks(){
   renderPicks($("moveFromPicks"), state.moveFrom, function(id){
     state.moveFrom = id; renderMovePicks(); checkMove();
-  }, true);
+  }, { showBal: true, includeMain: true, mainLast: true, showLock: true });
   renderPicks($("moveToPicks"), state.moveTo, function(id){
     state.moveTo = id; renderMovePicks(); checkMove();
-  }, false);
+  }, { showBal: false, includeMain: true });
 }
 function checkMove(){
   var amt = parseFloat($("moveAmount").value) || 0;
-  var from = kantongById(state.moveFrom);
+  var bal = sourceBal(state.moveFrom);
   var warn = $("moveWarn");
   var msg = "";
-  if (state.moveFrom === state.moveTo) msg = "Kantong asal dan tujuan tidak boleh sama.";
-  else if (from.id === "kos" && state.kosLocked && amt > 0) msg = "Kantong Kos terkunci.";
-  else if (amt > from.bal && amt > 0) msg = "Saldo " + from.name + " kurang " + rp(amt - from.bal) + ".";
+  if (state.moveFrom === state.moveTo) msg = "Asal dan tujuan tidak boleh sama.";
+  else if (state.moveFrom === "kos" && state.kosLocked) msg = "Kantong Kos terkunci.";
+  else if (amt > bal && amt > 0) msg = "Saldo " + sourceShortName(state.moveFrom) + " kurang " + rp(amt - bal) + ".";
   warn.textContent = msg;
   warn.classList.toggle("show", !!msg);
   return !msg && amt > 0;
 }
-function openMove(fromId){
-  if (fromId) state.moveFrom = fromId;
-  if (state.moveTo === state.moveFrom) state.moveTo = state.moveFrom === "makan" ? "jajan" : "makan";
+function openMove(fromId, toId){
+  state.moveFrom = fromId || "makan";
+  state.moveTo = toId || (state.moveFrom === "main" ? "makan" : "main");
+  if (state.moveTo === state.moveFrom) state.moveTo = state.moveFrom === "main" ? "makan" : "main";
   $("moveAmount").value = "";
   renderMovePicks(); checkMove();
   openSheet("move");
+  $("sheet").scrollTop = 0;
 }
 $("moveAmount").addEventListener("input", checkMove);
 $("moveConfirm").addEventListener("click", function(){
   var amt = parseFloat($("moveAmount").value) || 0;
+  if (state.moveFrom === "kos" && state.kosLocked){ checkMove(); toast("Kantong Kos terkunci."); return; }
   if (amt <= 0){ toast("Isi nominal yang mau dipindahkan dulu."); return; }
   if (!checkMove()) return;
-  var from = kantongById(state.moveFrom), to = kantongById(state.moveTo);
-  from.bal -= amt; to.bal += amt; to.cap = Math.max(to.cap, to.bal);
-  pushTx("Pindah dari " + from.name + " ke " + to.name, to.name, to.id, amt);
+  addBalance(state.moveFrom, -amt);
+  addBalance(state.moveTo, amt);
+  var isWithdraw = state.moveTo === "main";
+  var title = isWithdraw
+    ? "Tarik " + sourceShortName(state.moveFrom) + " → Saldo Utama"
+    : "Pindah " + sourceShortName(state.moveFrom) + " → " + sourceShortName(state.moveTo);
+  state.txs.unshift({
+    name: title,
+    kantong: sourceShortName(state.moveTo),
+    kid: state.moveTo,
+    fromKid: state.moveFrom,
+    when: "Baru saja",
+    amt: amt,
+    internal: true
+  });
   refreshMoney(true);
-  openSuccess("Berhasil dipindahkan", rp(amt) + " pindah dari Kantong " + from.name + " ke Kantong " + to.name + ".");
+  if (currentScreen === "detail") renderDetail();
+  openSuccess(isWithdraw ? "Berhasil ditarik" : "Berhasil dipindahkan", rp(amt) + " dari " + sourceName(state.moveFrom) + " ke " + sourceName(state.moveTo) + ".");
 });
 
 /* ================= TABUNGAN / TARGET ================= */
 function renderGoalPicks(){
   renderPicks($("goalPicks"), state.goalPick, function(id){
     state.goalPick = id; renderGoalPicks(); checkGoal();
-  }, true);
+  }, { showBal: true, includeMain: true, showLock: true });
 }
 function checkGoal(){
   var amt = parseFloat($("goalAmount").value) || 0;
-  var k = kantongById(state.goalPick);
+  var bal = sourceBal(state.goalPick);
   var warn = $("goalWarn");
   var msg = "";
   if (!goalById(state.activeGoalId)) msg = "";
-  else if (k.id === "kos" && state.kosLocked && amt > 0) msg = "Kantong Kos terkunci.";
-  else if (amt > k.bal && amt > 0) msg = "Saldo " + k.name + " hanya " + rp(k.bal) + ".";
+  else if (state.goalPick === "kos" && state.kosLocked && amt > 0) msg = "Kantong Kos terkunci.";
+  else if (amt > bal && amt > 0) msg = "Saldo " + sourceShortName(state.goalPick) + " hanya " + rp(bal) + ".";
   warn.textContent = msg;
   warn.classList.toggle("show", !!msg);
   return !msg && amt > 0;
 }
 function openGoalSheet(goalId){
   state.activeGoalId = goalId;
+  state.goalPick = "main";
   renderGoals();
   renderGoalPicks(); checkGoal();
   openSheet("goal");
@@ -1528,13 +1727,12 @@ $("goalConfirm").addEventListener("click", function(){
   var amt = parseFloat($("goalAmount").value) || 0;
   if (amt <= 0){ toast("Isi nominal tabungannya dulu."); return; }
   if (!checkGoal()) return;
-  var k = kantongById(state.goalPick);
-  k.bal -= amt;
+  addBalance(state.goalPick, -amt);
   g.saved += amt;
-  pushTx("Nabung — " + g.name, k.name, k.id, -amt);
+  pushTx("Nabung — " + g.name, sourceShortName(state.goalPick), state.goalPick, -amt);
   renderGoals();
   refreshMoney(true);
-  openSuccess("Tabungan bertambah", rp(amt) + " dari " + k.name + " · " + g.name + " terkumpul " + rp(g.saved) + " / " + rp(g.target));
+  openSuccess("Tabungan bertambah", rp(amt) + " dari " + sourceName(state.goalPick) + " · " + g.name + " terkumpul " + rp(g.saved) + " / " + rp(g.target));
 });
 
 /* ================= TEMPLATE EDITOR ================= */
@@ -1567,17 +1765,21 @@ function updateTplTotal(){
   el.className = t === 100 ? "good" : "bad";
   $("tplSave").disabled = t !== 100;
 }
-$("editTemplateBtn").addEventListener("click", openTemplate);
-$("profileTemplateBtn").addEventListener("click", openTemplate);
+$("editTemplateBtn").addEventListener("click", function(){ templateReturnToAlloc = false; openTemplate(); });
+$("profileTemplateBtn").addEventListener("click", function(){ templateReturnToAlloc = false; openTemplate(); });
 $("tplSave").addEventListener("click", function(){
   if (tplTotal() !== 100) return;
   document.querySelectorAll("[data-tpl]").forEach(function(inp){
     kantongById(inp.getAttribute("data-tpl")).pct = parseInt(inp.value, 10) || 0;
   });
   renderKantongFull();
-  renderFx();
-  closeSheet();
   toast("Template disimpan.");
+  if (templateReturnToAlloc){
+    templateReturnToAlloc = false;
+    openAllocate();
+  } else {
+    closeSheet();
+  }
 });
 
 /* ================= SHARED REFRESH ================= */

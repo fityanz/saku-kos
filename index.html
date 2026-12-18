@@ -232,19 +232,24 @@
             <div class="calc-row total"><span id="calcNetLabel">Terima</span><b id="calcNet">Rp3.276.800</b></div>
           </div>
 
-          <div id="fxSplitSection">
-            <div class="sec-head" style="margin-top:18px"><h2>Bagi kantong</h2><span id="splitTotal" style="font-size:13px;font-weight:800;color:var(--green)">100%</span></div>
-            <div class="split-preview" id="splitPreview"></div>
-          </div>
-
           <button class="cta" id="fxConfirm">Tukar ke IDR</button>
         </section>
 
         <!-- ======== KANTONG ======== -->
         <section class="screen" id="scr-kantong">
           <h2 class="screen-title">Kantong</h2>
+          <div class="kantong-main-bar">
+            <div>
+              <span>Saldo Utama</span>
+              <b id="kantongMainBal" data-bal="main">Rp0</b>
+            </div>
+            <div class="kmb-actions">
+              <button type="button" class="kmb-btn primary" id="kantongAllocBtn">Bagi ke Kantong</button>
+              <button type="button" class="kmb-btn" id="kantongMoveBtn">Pindah / Tarik</button>
+            </div>
+          </div>
           <div class="template-note">
-            <span>Bagi otomatis · <b id="templateSummary">30/40/10/8/12</b></span>
+            <span>Template · <b id="templateSummary">30/40/10/8/12</b></span>
             <button id="editTemplateBtn">Ubah</button>
           </div>
           <div id="kantongFullList"></div>
@@ -478,7 +483,7 @@
           <h3>Bayar QRIS</h3>
           <p class="sheet-sub" id="qrisMerchant" style="display:none"></p>
           <input type="number" id="qrisAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" />
-          <label class="flabel">Dari kantong</label>
+          <label class="flabel">Sumber dana</label>
           <div class="pick-row" id="qrisPicks"></div>
           <div class="warn" id="qrisWarn"></div>
           <button class="cta" id="qrisPay">Bayar</button>
@@ -515,14 +520,14 @@
             </div>
           </div>
 
-          <label class="flabel" id="tuKantongLabel">Kantong tujuan</label>
+          <label class="flabel" id="tuKantongLabel">Tujuan</label>
           <div class="pick-row" id="topupPicks" role="radiogroup" aria-labelledby="tuKantongLabel"></div>
 
           <label class="flabel" id="tuMethodLabel">Metode pembayaran</label>
           <div class="tu-method-list" id="topupMethods" role="radiogroup" aria-labelledby="tuMethodLabel"></div>
 
           <div class="calc-card tu-summary">
-            <div class="calc-row"><span>Kantong tujuan</span><b id="tuSumKantong">Kantong Makan</b></div>
+            <div class="calc-row"><span>Tujuan</span><b id="tuSumKantong">Saldo Utama</b></div>
             <div class="calc-row"><span>Nominal</span><b id="tuSumNominal">Rp0</b></div>
             <div class="calc-row"><span id="tuSumFeeLabel">Biaya</span><b id="tuSumFee">Rp1.000</b></div>
             <div class="calc-row total"><span>Total bayar</span><b id="tuSumTotal">Rp0</b></div>
@@ -540,7 +545,7 @@
           </div>
           <div id="tpCodeWrap" class="tu-code-wrap"></div>
           <div class="calc-card tu-summary">
-            <div class="calc-row"><span>Kantong tujuan</span><b id="tpKantong">—</b></div>
+            <div class="calc-row"><span>Tujuan</span><b id="tpKantong">—</b></div>
             <div class="calc-row"><span>Nominal</span><b id="tpNominal">Rp0</b></div>
             <div class="calc-row"><span id="tpFeeLabel">Biaya</span><b id="tpFee">Rp0</b></div>
             <div class="calc-row total"><span>Total bayar</span><b id="tpTotal">Rp0</b></div>
@@ -558,8 +563,34 @@
           </div>
         </div>
 
+        <div class="sheet-view" id="view-allocate">
+          <h3>Bagi ke Kantong</h3>
+          <div class="alloc-avail"><span>Saldo Utama</span><b id="allocAvail">Rp0</b></div>
+          <div class="filter-row" id="allocModes" role="tablist" aria-label="Cara bagi">
+            <button type="button" class="cur-pill sel" data-alloc-mode="template" role="tab" aria-selected="true">Template</button>
+            <button type="button" class="cur-pill" data-alloc-mode="manual" role="tab" aria-selected="false">Manual</button>
+          </div>
+          <div id="allocTplWrap">
+            <input type="number" id="allocAmount" placeholder="Nominal dibagi (Rp)" min="0" inputmode="numeric" />
+            <div class="pick-row" id="allocQuickRow">
+              <button type="button" class="pick-chip" data-alloc-pct="25">25%</button>
+              <button type="button" class="pick-chip" data-alloc-pct="50">50%</button>
+              <button type="button" class="pick-chip" data-alloc-pct="100">Semua</button>
+              <button type="button" class="pick-chip" id="allocEditTplBtn">Ubah %</button>
+            </div>
+          </div>
+          <div class="split-preview" id="allocRows"></div>
+          <div class="calc-card tu-summary">
+            <div class="calc-row"><span>Total dibagi</span><b id="allocSumTotal">Rp0</b></div>
+            <div class="calc-row total"><span>Sisa Saldo Utama</span><b id="allocSumRemain">Rp0</b></div>
+          </div>
+          <div class="warn" id="allocWarn" role="alert"></div>
+          <button class="cta" id="allocConfirm" type="button">Bagikan</button>
+          <button class="cta ghost" type="button" data-close-sheet>Batal</button>
+        </div>
+
         <div class="sheet-view" id="view-move">
-          <h3>Pindah Dana</h3>
+          <h3>Pindah / Tarik</h3>
           <input type="number" id="moveAmount" placeholder="Nominal (Rp)" min="0" inputmode="numeric" />
           <label class="flabel">Dari</label>
           <div class="pick-row" id="moveFromPicks"></div>
@@ -579,7 +610,7 @@
             <button class="pick-chip sel" data-goal-amt="50000">Rp50.000</button>
             <button class="pick-chip" data-goal-amt="100000">Rp100.000</button>
           </div>
-          <label class="flabel">Dari kantong</label>
+          <label class="flabel">Sumber dana</label>
           <div class="pick-row" id="goalPicks"></div>
           <div class="warn" id="goalWarn"></div>
           <button class="cta" id="goalConfirm">Nabung</button>
@@ -587,7 +618,7 @@
         </div>
 
         <div class="sheet-view" id="view-template">
-          <h3>Bagi Kantong</h3>
+          <h3>Template Kantong</h3>
           <p class="sheet-sub">Total harus 100%.</p>
           <div id="tplRows"></div>
           <div class="tpl-total"><span>Total</span><b id="tplTotalVal">100%</b></div>
@@ -602,6 +633,7 @@
           <h3 id="successTitle">Berhasil</h3>
           <p id="successText"></p>
           <div class="success-breakdown" id="successBreakdown" style="display:none"></div>
+          <button class="cta outline" id="successAction" type="button" style="display:none"></button>
           <button class="cta" id="successClose">Selesai</button>
         </div>
       </div>
