@@ -66,8 +66,8 @@ var state = {
   qrisPick: "main",
   qrisMerchant: "",
   topupPick: "main",
-  topupMethod: "va",
-  topupProvider: "BCA",
+  topupMethod: "qris",
+  topupProvider: "",
   moveFrom: "makan",
   moveTo: "main",
   goalPick: "main",
@@ -1172,9 +1172,21 @@ $("qrisPay").addEventListener("click", function(){
 });
 
 /* ================= TOP UP ================= */
-/* Angka contoh prototipe — ubah 2 konstanta ini untuk ganti biaya Kartu Debit / Kredit */
-var TOPUP_DEBIT_FEE = 0;           // Kartu Debit: gratis (Rp0)
-var TOPUP_CREDIT_FEE_RATE = 0.025; // Kartu Kredit: 2,5% dari nominal
+/* Satu sumber kebenaran biaya Top Up — acuan tarif contoh Midtrans (dicek 19 Des 2026) */
+var TOPUP_GATEWAY_FEES = {
+  qrisRate: 0.007,    // QRIS 0,7% dibulatkan ke atas kelipatan Rp100
+  ewalletRate: 0.02,  // E-Wallet 2% (menutup tarif tertinggi 1,5%–2%) kelipatan Rp100
+  vaFlat: 4500,       // Virtual Account flat Rp4.500 (Midtrans Rp4.000 + PPN)
+  retailFlat: 6000,   // Minimarket flat Rp6.000 (Midtrans Rp5.000 + PPN)
+  cardRate: 0.029,    // Kartu Debit & Kredit: (2,9% + Rp2.000) x 1,11 PPN kelipatan Rp100
+  cardFixed: 2000,
+  cardVat: 1.11
+};
+
+function ceil100(n){
+  var cleaned = Math.round(n * 1e6) / 1e6;
+  return Math.ceil(cleaned / 100) * 100;
+}
 
 function renderPicks(rowEl, selectedId, onPick, opts){
   var showBal = typeof opts === "object" ? !!opts.showBal : !!opts;
@@ -1200,35 +1212,41 @@ function renderPicks(rowEl, selectedId, onPick, opts){
     rowEl.appendChild(b);
   });
 }
-var TOPUP_METHOD_ORDER = ["va", "ewallet", "qris", "retail", "debit", "credit"];
+var TOPUP_METHOD_ORDER = ["qris", "ewallet", "va", "retail", "debit", "credit"];
 var TOPUP_METHODS = {
-  va: {
-    label: "Virtual Account", fee: 1000, feeRate: 0,
-    providers: ["BCA", "BRI", "Mandiri", "BNI"], isCard: false,
-    icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18"/><path d="M5 10v8"/><path d="M9 10v8"/><path d="M15 10v8"/><path d="M19 10v8"/><path d="M2 20h20"/><path d="M12 3 2 8v2h20V8l-10-5Z"/></svg>'
-  },
-  ewallet: {
-    label: "E-Wallet", fee: 1500, feeRate: 0,
-    providers: ["DANA", "OVO", "GoPay", "ShopeePay"], isCard: false,
-    icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>'
-  },
   qris: {
-    label: "QRIS", fee: 0, feeRate: 0,
+    label: "QRIS", badge: "Paling hemat",
+    feeType: "percent", rate: TOPUP_GATEWAY_FEES.qrisRate,
     providers: [], isCard: false,
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>'
   },
+  ewallet: {
+    label: "E-Wallet",
+    feeType: "percent", rate: TOPUP_GATEWAY_FEES.ewalletRate,
+    providers: ["DANA", "OVO", "GoPay", "ShopeePay"], isCard: false,
+    icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>'
+  },
+  va: {
+    label: "Virtual Account",
+    feeType: "flat", fee: TOPUP_GATEWAY_FEES.vaFlat,
+    providers: ["BCA", "BRI", "Mandiri", "BNI"], isCard: false,
+    icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18"/><path d="M5 10v8"/><path d="M9 10v8"/><path d="M15 10v8"/><path d="M19 10v8"/><path d="M2 20h20"/><path d="M12 3 2 8v2h20V8l-10-5Z"/></svg>'
+  },
   retail: {
-    label: "Minimarket", fee: 2500, feeRate: 0,
+    label: "Minimarket",
+    feeType: "flat", fee: TOPUP_GATEWAY_FEES.retailFlat,
     providers: ["Indomaret", "Alfamart"], isCard: false,
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>'
   },
   debit: {
-    label: "Kartu Debit", fee: TOPUP_DEBIT_FEE, feeRate: 0,
+    label: "Kartu Debit",
+    feeType: "card", rate: TOPUP_GATEWAY_FEES.cardRate, fixed: TOPUP_GATEWAY_FEES.cardFixed, vat: TOPUP_GATEWAY_FEES.cardVat,
     providers: [], isCard: true,
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>'
   },
   credit: {
-    label: "Kartu Kredit", fee: 0, feeRate: TOPUP_CREDIT_FEE_RATE,
+    label: "Kartu Kredit",
+    feeType: "card", rate: TOPUP_GATEWAY_FEES.cardRate, fixed: TOPUP_GATEWAY_FEES.cardFixed, vat: TOPUP_GATEWAY_FEES.cardVat,
     providers: [], isCard: true,
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/><circle cx="16.5" cy="15" r="1.6"/><circle cx="13.8" cy="15" r="1.6"/></svg>'
   }
@@ -1241,14 +1259,26 @@ var topupTimer = null;
 function topupPctText(rate){
   return (rate * 100).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + "%";
 }
-function topupMethodFeeText(m){
-  if (m.feeRate > 0) return topupPctText(m.feeRate);
-  return m.fee > 0 ? rp(m.fee) : "Gratis";
+function calcTopupFee(m, amt){
+  if (m.feeType === "flat") return m.fee;
+  if (amt <= 0) return 0;
+  if (m.feeType === "percent") return ceil100(amt * m.rate);
+  if (m.feeType === "card") return ceil100((amt * m.rate + m.fixed) * m.vat);
+  return 0;
+}
+function topupMethodRowFeeText(m, amt){
+  if (m.feeType === "percent") return topupPctText(m.rate);
+  if (m.feeType === "flat") return rp(m.fee);
+  if (m.feeType === "card") return amt > 0 ? rp(calcTopupFee(m, amt)) : "—";
+  return rp(0);
+}
+function topupFeeSummaryLabel(m){
+  return m.feeType === "percent" ? "Biaya (" + topupPctText(m.rate) + ")" : "Biaya";
 }
 function topupNumbers(){
   var amt = parseFloat($("topupAmount").value) || 0;
   var m = TOPUP_METHODS[state.topupMethod];
-  var fee = m.feeRate > 0 ? Math.round(amt * m.feeRate) : m.fee;
+  var fee = calcTopupFee(m, amt);
   var total = amt > 0 ? amt + fee : 0;
   return { amt: amt, fee: fee, total: total, method: m };
 }
@@ -1261,11 +1291,11 @@ function renderTopupPicks(){
 }
 function renderTopupMethods(){
   var list = $("topupMethods");
+  var curAmt = parseFloat($("topupAmount").value) || 0;
   list.innerHTML = "";
   TOPUP_METHOD_ORDER.forEach(function(key){
     var m = TOPUP_METHODS[key];
     var isSel = state.topupMethod === key;
-    var isFree = m.fee === 0 && m.feeRate === 0;
     var item = document.createElement("div");
     item.className = "tu-method-item" + (isSel ? " sel" : "");
 
@@ -1277,8 +1307,9 @@ function renderTopupMethods(){
     row.setAttribute("data-tu-method", key);
     row.innerHTML =
       '<span class="tu-m-ic" aria-hidden="true">' + m.icon + "</span>" +
-      '<span class="tu-m-name">' + m.label + "</span>" +
-      '<span class="tu-m-fee' + (isFree ? " free" : "") + '">' + topupMethodFeeText(m) + "</span>" +
+      '<span class="tu-m-name-wrap"><span class="tu-m-name">' + m.label + "</span>" +
+      (m.badge ? '<span class="tu-m-badge">' + m.badge + "</span>" : "") + "</span>" +
+      '<span class="tu-m-fee" data-tu-fee="' + key + '">' + topupMethodRowFeeText(m, curAmt) + "</span>" +
       '<span class="tu-m-radio" aria-hidden="true">' + (isSel ? TOPUP_CHECK_SVG : "") + "</span>";
     row.addEventListener("click", function(){
       state.topupMethod = key;
@@ -1320,15 +1351,20 @@ function syncTopupPresets(amt){
 function updateTopupSummary(){
   var n = topupNumbers();
   var m = n.method;
+  TOPUP_METHOD_ORDER.forEach(function(key){
+    var cell = document.querySelector('[data-tu-fee="' + key + '"]');
+    if (cell) cell.textContent = topupMethodRowFeeText(TOPUP_METHODS[key], n.amt);
+  });
   $("tuSumKantong").textContent = sourceName(state.topupPick);
   $("tuSumNominal").textContent = rp(n.amt);
-  $("tuSumFeeLabel").textContent = m.feeRate > 0 ? "Biaya (" + topupPctText(m.feeRate) + ")" : "Biaya";
-  $("tuSumFee").textContent = m.feeRate > 0 ? rp(n.fee) : (n.fee > 0 ? rp(n.fee) : "Gratis");
+  $("tuSumFeeLabel").textContent = topupFeeSummaryLabel(m);
+  $("tuSumFee").textContent = rp(n.fee);
   $("tuSumTotal").textContent = rp(n.total);
+  $("tuSumCredit").textContent = rp(n.amt);
 
-  var feeMeta = m.feeRate > 0
-    ? ("Biaya " + topupPctText(m.feeRate) + (n.amt > 0 ? " (" + rp(n.fee) + ")" : ""))
-    : (n.fee > 0 ? "Biaya " + rp(n.fee) : "Biaya gratis");
+  var feeMeta = m.feeType === "percent"
+    ? ("Biaya " + topupPctText(m.rate) + (n.amt > 0 ? " (" + rp(n.fee) + ")" : ""))
+    : ("Biaya " + rp(n.fee));
   $("tuMetaLine").textContent = feeMeta + " · Total " + rp(n.total) + " · Saldo masuk setelah konfirmasi";
   $("topupNext").textContent = m.isCard ? "Bayar Sekarang" : "Buat Kode Bayar";
 
@@ -1341,6 +1377,8 @@ function updateTopupSummary(){
 }
 function openTopup(kid){
   state.topupPick = kid || "main";
+  state.topupMethod = "qris";
+  state.topupProvider = "";
   $("topupAmount").value = "";
   renderTopupPicks();
   renderTopupMethods();
@@ -1440,7 +1478,7 @@ $("topupNext").addEventListener("click", function(){
   }
   var m = n.method;
   topupSession = {
-    amt: n.amt, fee: n.fee, feeRate: m.feeRate, total: n.total,
+    amt: n.amt, fee: n.fee, feeLabel: topupFeeSummaryLabel(m), total: n.total,
     method: state.topupMethod, provider: state.topupProvider,
     kid: state.topupPick, code: makePayCode(),
     token: Date.now() + "-" + Math.floor(Math.random() * 1e6)
@@ -1461,12 +1499,12 @@ $("topupNext").addEventListener("click", function(){
   } else if (state.topupMethod === "debit"){
     wrap.innerHTML =
       '<div class="tu-card-ref"><span class="tu-m-ic" aria-hidden="true">' + m.icon + "</span>" +
-      '<div class="tu-cr-tx"><b>Otorisasi Kartu Debit</b><span>Ref ' + topupSession.code + "</span></div></div>" +
+      '<div class="tu-cr-tx"><b>Otorisasi Kartu Debit</b><span>Ref ' + topupSession.code + " · Biaya " + rp(n.fee) + "</span></div></div>" +
       '<p class="tu-pay-hint">Selesaikan otorisasi, lalu konfirmasi.</p>';
   } else if (state.topupMethod === "credit"){
     wrap.innerHTML =
       '<div class="tu-card-ref"><span class="tu-m-ic" aria-hidden="true">' + m.icon + "</span>" +
-      '<div class="tu-cr-tx"><b>Otorisasi Kartu Kredit</b><span>Ref ' + topupSession.code + " · Biaya " + topupPctText(m.feeRate) + "</span></div></div>" +
+      '<div class="tu-cr-tx"><b>Otorisasi Kartu Kredit</b><span>Ref ' + topupSession.code + " · Biaya " + rp(n.fee) + "</span></div></div>" +
       '<p class="tu-pay-hint">Selesaikan otorisasi 3DS, lalu konfirmasi.</p>';
   } else {
     var codeLbl = state.topupMethod === "va"
@@ -1488,9 +1526,10 @@ $("topupNext").addEventListener("click", function(){
   }
   $("tpKantong").textContent = sourceName(state.topupPick);
   $("tpNominal").textContent = rp(n.amt);
-  $("tpFeeLabel").textContent = m.feeRate > 0 ? "Biaya (" + topupPctText(m.feeRate) + ")" : "Biaya";
-  $("tpFee").textContent = m.feeRate > 0 ? rp(n.fee) : (n.fee > 0 ? rp(n.fee) : "Gratis");
+  $("tpFeeLabel").textContent = topupSession.feeLabel;
+  $("tpFee").textContent = rp(n.fee);
   $("tpTotal").textContent = rp(n.total);
+  $("tpCredit").textContent = rp(n.amt);
   openSheet("topup-pay");
   $("sheet").scrollTop = 0;
   startTopupTimer();
@@ -1514,18 +1553,25 @@ $("tpPaidBtn").addEventListener("click", function(){
     topupSession = null;
     addBalance(s.kid, s.amt);
     var methodTitle = m.label + (s.provider ? " " + s.provider : "");
-    pushTx("Top up via " + methodTitle, sourceShortName(s.kid), s.kid, s.amt);
+    state.txs.unshift({
+      name: "Top up via " + methodTitle,
+      kantong: sourceShortName(s.kid) + " · Biaya " + rp(s.fee) + " · Total " + rp(s.total),
+      kid: s.kid,
+      when: "Baru saja",
+      amt: s.amt,
+      fee: s.fee,
+      total: s.total
+    });
     refreshMoney(true);
     if (currentScreen === "detail") renderDetail();
-    var feeLbl = s.feeRate > 0 ? "Biaya (" + topupPctText(s.feeRate) + ")" : "Biaya";
-    var feeVal = s.fee > 0 ? rp(s.fee) : "Gratis";
     var destLbl = sourceName(s.kid);
     var bd =
       '<div class="calc-row"><span>Metode</span><b>' + escHtml(methodTitle) + "</b></div>" +
-      '<div class="calc-row"><span>Nominal top up</span><b>' + rp(s.amt) + "</b></div>" +
-      '<div class="calc-row"><span>' + feeLbl + "</span><b>" + feeVal + "</b></div>" +
-      '<div class="calc-row"><span>Total dibayar</span><b>' + rp(s.total) + "</b></div>" +
-      '<div class="calc-row total"><span>Masuk ke</span><b>' + escHtml(destLbl) + "</b></div>";
+      '<div class="calc-row"><span>Tujuan</span><b>' + escHtml(destLbl) + "</b></div>" +
+      '<div class="calc-row"><span>Nominal</span><b>' + rp(s.amt) + "</b></div>" +
+      '<div class="calc-row"><span>' + escHtml(s.feeLabel) + "</span><b>" + rp(s.fee) + "</b></div>" +
+      '<div class="calc-row"><span>Total bayar</span><b>' + rp(s.total) + "</b></div>" +
+      '<div class="calc-row total"><span>Saldo masuk</span><b>' + rp(s.amt) + "</b></div>";
     openSuccess("Pembayaran terverifikasi", rp(s.amt) + " masuk ke " + destLbl + " · saldo " + rp(sourceBal(s.kid)), bd);
   }, 1900);
 });

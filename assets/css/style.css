@@ -775,9 +775,14 @@ button.set-row{cursor:pointer}
   display:flex;align-items:center;justify-content:center;flex:none;transition:background .15s ease,color .15s ease;
 }
 .tu-method-item.sel .tu-m-ic{background:var(--green);color:#fff}
-.tu-m-name{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tu-m-name-wrap{flex:1;min-width:0;display:flex;align-items:center;gap:7px}
+.tu-m-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tu-m-badge{
+  font-size:10.5px;font-weight:800;color:var(--green);background:var(--green-soft);
+  padding:2px 8px;border-radius:999px;white-space:nowrap;flex:none;
+}
+.tu-method-item.sel .tu-m-badge{background:var(--card);border:1px solid color-mix(in srgb,var(--green) 30%,transparent)}
 .tu-m-fee{font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none}
-.tu-m-fee.free{color:var(--green)}
 .tu-m-radio{
   width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none;
   display:flex;align-items:center;justify-content:center;transition:all .15s ease;

@@ -529,10 +529,11 @@
           <div class="calc-card tu-summary">
             <div class="calc-row"><span>Tujuan</span><b id="tuSumKantong">Saldo Utama</b></div>
             <div class="calc-row"><span>Nominal</span><b id="tuSumNominal">Rp0</b></div>
-            <div class="calc-row"><span id="tuSumFeeLabel">Biaya</span><b id="tuSumFee">Rp1.000</b></div>
+            <div class="calc-row"><span id="tuSumFeeLabel">Biaya</span><b id="tuSumFee">Rp0</b></div>
             <div class="calc-row total"><span>Total bayar</span><b id="tuSumTotal">Rp0</b></div>
+            <div class="calc-row"><span>Saldo masuk</span><b id="tuSumCredit">Rp0</b></div>
           </div>
-          <p class="tu-meta-line" id="tuMetaLine">Biaya Rp1.000 · Total Rp0 · Saldo masuk setelah konfirmasi</p>
+          <p class="tu-meta-line" id="tuMetaLine">Biaya Rp0 · Total Rp0 · Saldo masuk setelah konfirmasi</p>
           <div class="warn" id="topupWarn" role="alert"></div>
           <button class="cta" id="topupNext" type="button">Buat Kode Bayar</button>
           <button class="cta ghost" type="button" data-close-sheet>Batal</button>
@@ -540,7 +541,7 @@
 
         <div class="sheet-view" id="view-topup-pay">
           <div class="tu-pay-head">
-            <h3 id="tpMethodLine">Virtual Account · BCA</h3>
+            <h3 id="tpMethodLine">QRIS</h3>
             <span class="tu-wait-badge">Menunggu konfirmasi</span>
           </div>
           <div id="tpCodeWrap" class="tu-code-wrap"></div>
@@ -549,6 +550,7 @@
             <div class="calc-row"><span>Nominal</span><b id="tpNominal">Rp0</b></div>
             <div class="calc-row"><span id="tpFeeLabel">Biaya</span><b id="tpFee">Rp0</b></div>
             <div class="calc-row total"><span>Total bayar</span><b id="tpTotal">Rp0</b></div>
+            <div class="calc-row"><span>Saldo masuk</span><b id="tpCredit">Rp0</b></div>
           </div>
           <p class="exp-line">Selesaikan dalam <b id="tpCountdown">15:00</b></p>
           <button class="cta" id="tpPaidBtn" type="button">Saya Sudah Bayar</button>
